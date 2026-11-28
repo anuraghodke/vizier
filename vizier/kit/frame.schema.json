@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vizier stroke document",
+  "description": "One frame as raster layers reused from key frames plus named strokes. All coordinates are source-image pixels.",
+  "type": "object",
+  "required": ["canvas"],
+  "additionalProperties": false,
+  "properties": {
+    "canvas": {
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "background": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/rgb"}],
+                       "description": "null for a transparent frame, else the flat background color."}
+      }
+    },
+    "style": {"oneOf": [{"type": "string"}, {"type": "object"}],
+              "description": "Path to a style.json (or an inline style object)."},
+    "notes": {"type": "string"},
+    "layers": {"type": "array", "items": {"$ref": "#/$defs/layer"}},
+    "strokes": {"type": "array", "items": {"$ref": "#/$defs/stroke"}}
+  },
+  "$defs": {
+    "rgb": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3},
+    "color": {"oneOf": [{"type": "string"}, {"$ref": "#/$defs/rgb"}],
+              "description": "A color name from the style, '#rrggbb', or [r, g, b]."},
+    "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "polygon": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 3},
+    "rect": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+             "description": "[x0, y0, x1, y1]"},
+    "grain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"lo": {"type": "number"}, "amt": {"type": "number"}, "blur": {"type": "number", "minimum": 0}}
+    },
+    "clip": {
+      "oneOf": [
+        {"type": "string", "description": "id of the stroke this one passes behind"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "oneOf": [{"required": ["id"]}, {"required": ["poly"]}],
+          "properties": {
+            "id": {"type": "string"},
+            "poly": {"$ref": "#/$defs/polygon"},
+            "side": {"enum": ["left", "right", "above", "below", "inside", "outside"]},
+            "margin": {"type": "number"},
+            "extend": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "required": ["type", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "raster"},
+        "id": {"type": "string"},
+        "source": {"type": "string", "description": "Key frame to reuse pixels from (the temporally nearest key)."},
+        "keep": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
+        "keep_polys": {"type": "array", "items": {"$ref": "#/$defs/polygon"}},
+        "erase": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
+        "erase_polys": {"type": "array", "items": {"$ref": "#/$defs/polygon"}},
+        "recolor": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/rgb"}]},
+        "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+        "min_component": {"type": "integer", "minimum": 0,
+                          "description": "Drop ink specks smaller than this many pixels."},
+        "only_color": {
+          "type": "object", "required": ["color"], "additionalProperties": false,
+          "properties": {"color": {"$ref": "#/$defs/rgb"}, "tol": {"type": "number"}}
+        },
+        "z": {"type": "number"},
+        "notes": {"type": "string"}
+      }
+    },
+    "stroke": {
+      "type": "object",
+      "required": ["id", "kind", "points"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "part": {"type": "string", "description": "Body part; keep the same names across frames."},
+        "kind": {"enum": ["line", "fill"]},
+        "points": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2},
+        "width": {"type": "number", "exclusiveMinimum": 0},
+        "widths": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0},
+                   "description": "Width at each point, instead of one width."},
+        "taper": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2,
+                  "description": "Width factor at the [start, end] of a line; 1 is no taper."},
+        "taper_length": {"type": "number", "exclusiveMinimum": 0},
+        "closed": {"type": "boolean", "description": "Line only: join the last point back to the first."},
+        "smooth": {"type": "boolean", "description": "false draws straight segments instead of a spline."},
+        "color": {"$ref": "#/$defs/color"},
+        "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+        "grain": {"$ref": "#/$defs/grain"},
+        "z": {"type": "number", "description": "Draw order; higher is in front. Default 1 (layers default 0)."},
+        "clip_behind": {"oneOf": [{"$ref": "#/$defs/clip"}, {"type": "array", "items": {"$ref": "#/$defs/clip"}}]},
+        "clip_side": {"enum": ["left", "right", "above", "below", "inside", "outside"]},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

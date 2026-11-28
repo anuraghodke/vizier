@@ -1,0 +1,176 @@
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from vizier.kit import cli, imgio, measure, schema, views
+from vizier.kit.render import catmull, render_doc
+
+W, H = 200, 120
+NAVY = (1, 5, 21)
+
+
+def frame(strokes, background=None, layers=None):
+    doc = {"canvas": {"width": W, "height": H, "background": background}, "strokes": strokes}
+    if layers:
+        doc["layers"] = layers
+    return doc
+
+
+def line(id, points, **extra):
+    return {"id": id, "kind": "line", "points": points, "width": 6, "taper": [1, 1], **extra}
+
+
+def flat_style():
+    return {"colors": {"ink": [200, 40, 40]}, "color": "ink", "grain": {"lo": 1, "amt": 0}, "fill_grain": {"lo": 1, "amt": 0}}
+
+
+def render(doc):
+    doc = {**doc, "style": flat_style()}
+    schema.validate(doc)
+    rgba, background, report = render_doc(doc)
+    return rgba, background, report
+
+
+def test_background_detection():
+    transparent = np.zeros((H, W, 4), np.uint8)
+    transparent[40:50, 20:180] = (37, 0, 25, 255)
+    assert imgio.detect_background(transparent).transparent
+    opaque = np.zeros((H, W, 4), np.uint8)
+    opaque[...] = (*NAVY, 255)
+    opaque[40:50, 20:180, :3] = (175, 35, 192)
+    assert imgio.detect_background(opaque).color == NAVY
+    assert imgio.ink_mask(opaque, imgio.Background(NAVY)).sum() == 10 * 160
+
+
+def test_catmull_passes_through_points():
+    pts = [[10, 10], [60, 80], [120, 20], [190, 100]]
+    curve = catmull(pts)
+    for p in pts:
+        assert np.linalg.norm(curve - p, axis=1).min() < 1e-6
+
+
+def test_line_renders_at_its_coordinates_on_transparent_canvas():
+    rgba, background, _ = render(frame([line("a", [[20, 60], [180, 60]])]))
+    assert background.transparent
+    assert rgba[60, 100, 3] == 255 and tuple(rgba[60, 100, :3]) == (200, 40, 40)
+    assert rgba[58, 100, 3] > 200 and rgba[62, 100, 3] > 200 and rgba[54, 100, 3] == 0 and rgba[66, 100, 3] == 0
+    assert abs(int(rgba[57, 100, 3]) - int(rgba[63, 100, 3])) <= 2  # symmetric about y=60
+    assert rgba[10, 10, 3] == 0
+
+
+def test_opaque_background_and_fill():
+    doc = frame([{"id": "f", "kind": "fill", "points": [[50, 30], [150, 30], [150, 90], [50, 90]], "smooth": False}], background=list(NAVY))
+    rgba, background, _ = render(doc)
+    assert background.color == NAVY
+    assert tuple(rgba[5, 5, :3]) == NAVY and rgba[5, 5, 3] == 255
+    assert tuple(rgba[60, 100, :3]) == (200, 40, 40)
+
+
+def test_clip_behind_line_hides_one_side():
+    strokes = [
+        line("tail", [[20, 60], [180, 60]], z=1, clip_behind="neck", clip_side="right"),
+        line("neck", [[100, 10], [100, 110]], z=2, color=[0, 0, 255]),
+    ]
+    rgba, _, _ = render(frame(strokes))
+    assert rgba[60, 50, 3] == 255          # left of the neck: tail shows
+    assert rgba[60, 150, 3] == 0           # right of the neck: tail hidden
+    assert tuple(rgba[60, 100, :3]) == (0, 0, 255)  # neck drawn on top
+
+
+def test_clip_behind_fill_hides_inside():
+    strokes = [
+        line("tail", [[20, 60], [180, 60]], z=1, clip_behind={"poly": [[80, 20], [120, 20], [120, 100], [80, 100]]}),
+    ]
+    rgba, _, _ = render(frame(strokes))
+    assert rgba[60, 100, 3] == 0 and rgba[60, 40, 3] == 255 and rgba[60, 160, 3] == 255
+
+
+def test_z_order():
+    strokes = [line("front", [[20, 60], [180, 60]], z=5, color=[0, 255, 0]), line("back", [[100, 10], [100, 110]], z=1)]
+    rgba, _, _ = render(frame(strokes))
+    assert tuple(rgba[60, 100, :3]) == (0, 255, 0)
+
+
+def test_validation_reports_problems():
+    doc = frame([
+        line("a", [[20, 60], [180, 60]], clip_behind="b"),
+        line("b", [[100, 10], [100, 110]]),
+        line("b", [[10, 10], [20, 20]]),
+        line("c", [[1, 1], [2, 2]], clip_behind="missing"),
+    ])
+    found = "\n".join(schema.problems(doc))
+    assert "used more than once" in found
+    assert "which side" in found
+    assert "unknown stroke 'missing'" in found
+    assert schema.problems({"canvas": {"width": 10}})  # schema-level error
+
+
+@pytest.fixture
+def key_png(tmp_path):
+    """A transparent key: a horizontal body line and a vertical tail."""
+    arr = np.zeros((H, W, 4), np.uint8)
+    arr[58:63, 20:180] = (37, 0, 25, 255)
+    arr[10:58, 150:156] = (37, 0, 25, 255)
+    path = tmp_path / "key.png"
+    Image.fromarray(arr, "RGBA").save(path)
+    return path
+
+
+def test_raster_layer_reuses_pixels_exactly_and_erases(key_png):
+    layer = {"type": "raster", "source": str(key_png), "erase": [[140, 0, 170, 58]]}
+    rgba, _, report = render(frame([], layers=[layer]))
+    key = imgio.load_rgba(key_png)
+    assert np.array_equal(rgba[58:63], key[58:63])  # body untouched, pixel for pixel
+    assert rgba[10:58, 150:156, 3].max() == 0       # tail gone
+    assert report["removed_ink"].sum() == 48 * 6
+
+
+def test_raster_recolor(key_png):
+    layer = {"type": "raster", "source": str(key_png), "recolor": [209, 72, 40]}
+    rgba, _, _ = render(frame([], layers=[layer]))
+    assert tuple(rgba[60, 100]) == (209, 72, 40, 255)
+
+
+def test_measure_runs(key_png):
+    _, results = measure.measure(key_png, rows=[30, 60, 100])
+    assert results[0]["runs"] == [{"start": 150, "end": 155, "center": 152.5, "width": 6, "rgb": [37, 0, 25]}]
+    assert results[1]["runs"][0]["start"] == 20 and results[1]["runs"][0]["end"] == 179
+    assert results[2]["runs"] == []
+    assert measure.parse_positions("5,10:20:5") == [5, 10, 15]
+
+
+def test_overlay_mismatch_and_absolute_labels(key_png, tmp_path):
+    shifted = np.roll(imgio.load_rgba(key_png), 12, axis=0)
+    other = tmp_path / "shifted.png"
+    Image.fromarray(shifted, "RGBA").save(other)
+    text = views.overlay(key_png, other, tmp_path / "o.png", crop=(100, 0, 200, 120))
+    assert "crop offset=(100,0)" in text
+    cov = imgio.coverage(imgio.load_rgba(key_png), imgio.Background(None))
+    assert views.mismatch(cov, cov)["candidate_only"] == 0.0
+    assert views.mismatch(cov, np.roll(cov, 12, axis=0))["candidate_only"] > 0.3
+
+
+def test_cli_end_to_end(key_png, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    doc = frame([line("a", [[20, 30], [180, 30]])], layers=[{"type": "raster", "source": "key.png"}])
+    doc["style"] = flat_style()
+    (tmp_path / "f.json").write_text(json.dumps(doc))
+    for argv in (
+        ["ingest", "key.png", "--style-out", "style.json"],
+        ["view", "key.png", "--crop", "0", "0", "100", "100"],
+        ["render", "f.json", "-o", "out/f.png"],
+        ["points", "f.json"],
+        ["overlay", "key.png", "out/f.png"],
+        ["onion", "key.png", "out/f.png", "key.png"],
+        ["reuse", "key.png", "--erase", "140", "0", "170", "58"],
+        ["preview", "key.png", "out/f.png", "--durations", "300,100"],
+        ["sheet", "key.png", "out/f.png"],
+        ["measure", "out/f.png", "--cols", "100"],
+    ):
+        assert cli.main(argv) == 0, argv
+    out = capsys.readouterr().out
+    assert "y=27-33 (center 30," in out  # the rendered stroke, measured back at its coordinates
+    assert Image.open(tmp_path / "out/f.png").mode == "RGBA"
+    assert cli.main(["render", "missing.json"]) == 1
