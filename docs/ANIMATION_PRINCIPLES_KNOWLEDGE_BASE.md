@@ -1,25 +1,18 @@
 # Animation Principles Knowledge Base
 
-**Purpose**: Reference guide for AI agents to understand and apply the 12 Principles of Animation
-**Target Audience**: Telekinesis agent system (ANALYZER, PRINCIPLES, PLANNER, VALIDATOR)
-**Format**: Structured data for programmatic access + human-readable explanations
+**Purpose**: Reference for applying the 12 Principles of Animation when drawing in-betweens
+**Audience**: the Vizier in-betweening agent (see the root `CLAUDE.md` for the workflow) and anyone reviewing its work
 
 ---
 
 ## How to Use This Document
 
-### For AI Agents
 Each principle includes:
-- **Detection Criteria**: How to identify when this principle should apply
-- **Parameters**: Configurable values for implementation
-- **Conflicts**: Which principles may conflict with each other
-- **Priority**: Relative importance (1-5, where 5 is critical)
-- **Examples**: Common scenarios where this applies
-
-### For Human Developers
-- Use this to understand how agents reason about animation
-- Reference when debugging agent decisions
-- Extend with new examples and edge cases
+- **Detection Criteria**: how to tell when the principle applies
+- **Parameters**: a vocabulary for describing the motion in `plan.md` (illustrative, not an API)
+- **Conflicts**: which principles pull against each other
+- **Priority**: relative importance (1-5, where 5 is critical)
+- **Examples**: common scenarios
 
 ---
 
@@ -154,8 +147,8 @@ A preparatory movement in the opposite direction before the main action. Helps t
 - **Slow In and Slow Out**: Anticipation itself should ease in
 - **Timing**: Balance anticipation frames vs main action frames
 
-### Note for Telekinesis
-Since we're working with only 2 keyframes, anticipation may be **implied** rather than explicit. If keyframe 1 shows a preparatory pose, inform the planner to emphasize it.
+### Note for in-betweening
+With only two keys, anticipation is usually **implied** rather than explicit. If the first key is a preparatory pose (a crouch, a wind-up, a weight shift), treat the in-betweens as leaving that pose: slow out of it, and never drift toward the action early.
 
 ---
 
@@ -212,8 +205,8 @@ Present ideas clearly so the audience understands what's happening. Avoid clutte
 ### Conflicts
 - **Secondary Action**: Must balance secondary with staging clarity
 
-### Note for Telekinesis
-Primarily relevant for VALIDATOR - check if generated frames maintain clear staging. Less critical for PLANNER unless multi-object scene.
+### Note for in-betweening
+Check staging during review: the in-between must read as clearly as the keys do. Silhouettes of moving parts (a paw, a tail tip) should stay readable and not merge with the body unless they are meant to be hidden.
 
 ---
 
@@ -226,32 +219,15 @@ Two animation approaches:
 
 ### When to Apply
 **Detection Criteria**:
-This principle defines our CORE METHODOLOGY. Telekinesis is fundamentally a **Pose to Pose** system - we receive key poses (keyframes) and generate in-betweens.
+Vizier is fundamentally a **Pose to Pose** tool: the artist supplies the key poses and Vizier draws the in-betweens.
 
-**Priority**: 5/5 (Critical - defines system architecture)
-
-### Parameters
-```python
-{
-    "approach": "pose_to_pose",     # Always this for Telekinesis
-    "key_poses": List[int],         # [0, final_frame]
-    "breakdown_poses": List[int],   # Could add mid-point extremes
-    "interpolation_method": str     # "smart", "linear", "spline"
-}
-```
+**Priority**: 5/5 (Critical - defines the method)
 
 ### Implementation Guidelines
-- Our keyframes ARE the key poses
-- PLANNER generates breakdown poses (frame schedule)
-- GENERATOR interpolates between breakdowns
-- Could extend to suggest intermediate breakdowns for complex motions
-
-### Future Extension
-For complex motions (>16 frames), PRINCIPLES agent could suggest:
-"This motion needs a breakdown pose at frame 8 - please provide a third keyframe"
-
-### Note for Telekinesis
-This principle justifies our entire approach. Reference it when explaining the system.
+- The artist's key frames ARE the key poses. Never alter them.
+- For each in-between, decide where every part sits on its own path (a breakdown), then draw it.
+- A breakdown is a decision, not an average: the most informative in-between often favors one key for some parts and the other key for others.
+- If a motion is too large or too ambiguous to in-between from two keys, say so and ask the artist for a breakdown key rather than guessing.
 
 ---
 
@@ -294,7 +270,7 @@ Different parts of an object move at different rates. When the main body stops, 
 ```
 
 ### Implementation Guidelines
-- Identify rigid vs flexible parts in ANALYZER
+- Identify rigid vs flexible parts when matching parts between keys
 - Main body follows primary motion path
 - Flexible parts lag behind by `delay_frames`
 - Apply damping to slow oscillations
@@ -327,12 +303,10 @@ Different parts of an object move at different rates. When the main body stops, 
 - **Timing**: Must coordinate timing of overlapping parts
 - **Solid Drawing**: Parts must maintain connection to body
 
-### Implementation in Telekinesis
-**Challenge**: Requires segmenting object into parts with different motion
-**Solution**:
-1. ANALYZER segments object and identifies flexible parts
-2. PLANNER creates separate motion schedules per part
-3. GENERATOR renders parts as layers, composites with offset timing
+### In-betweening notes
+- Give every loose part (tail, ears, hair, cloth) its **own** path and its own spacing, separate from the mass that drives it.
+- The driving mass leads; loose parts lag. In a middle frame the body may be 50% of the way while the tail tip is only 30%.
+- A lagging part can be partly hidden by the body it trails behind. Work out where it physically is, then draw only what would show.
 
 ---
 
@@ -526,7 +500,7 @@ y = y0 + vy * t - 0.5 * g * t^2
 - **Slow In and Slow Out**: Apply easing along arc path, not just x/y
 - **Squash and Stretch**: Orient squash/stretch along arc tangent
 
-### Detection in ANALYZER
+### Detecting an arc
 ```python
 # Calculate center of mass trajectory
 trajectory_points = [frame1_center, ..., frame2_center]
@@ -602,8 +576,8 @@ Additional actions that support and enrich the main action without distracting f
 - **Staging**: Secondary must not violate staging clarity
 - **Follow Through**: Sometimes secondary IS follow-through
 
-### Note for Telekinesis
-Given we're interpolating between 2 keyframes, secondary action is LOW PRIORITY. If both keyframes show secondary action (e.g., different facial expressions), interpolate it. Otherwise, skip.
+### Note for in-betweening
+If both keys show a secondary action in different states (e.g. different facial expressions), in-between it on its own timing. Don't invent secondary action the keys don't show.
 
 ---
 
@@ -716,7 +690,7 @@ Pushing reality beyond literal truth for dramatic or comedic effect. Pure realis
 **Expressions**: Stronger emotions
 
 ### Implementation Guidelines
-- Detect art style in ANALYZER (line weights, colors, simplification)
+- Read the art style from the keys (line weights, colors, simplification)
 - Cartoonish style → high exaggeration
 - Realistic style → low/no exaggeration
 - Exaggerate consistently throughout motion
@@ -742,8 +716,8 @@ Pushing reality beyond literal truth for dramatic or comedic effect. Pure realis
 - **Solid Drawing**: Extreme exaggeration can break volume/structure
 - **Squash & Stretch**: Exaggeration amplifies squash/stretch
 
-### Note for Telekinesis
-Derive exaggeration level from art style analysis. If keyframes are cartoony, PLANNER should amplify motions by 1.2-1.5x.
+### Note for in-betweening
+Take the exaggeration level from the artist's keys. If the keys are cartoony, push arcs and spacing further than physically literal; if they are restrained, stay restrained. Never exaggerate beyond what the keys themselves do.
 
 ---
 
@@ -823,12 +797,12 @@ Understand forms as three-dimensional objects with volume, weight, and balance. 
 - **Squash & Stretch**: Must preserve volume during deformation
 - **Exaggeration**: Can push proportions, but maintain internal consistency
 
-### Critical for Telekinesis
-**This is why naive interpolation fails**. Models like FILM morph pixels without understanding 3D structure. Telekinesis must:
-1. Model objects as 3D volumes
-2. Enforce volume consistency
-3. Use ControlNet (depth, pose) for structural guidance
-4. VALIDATOR checks volume per frame
+### Critical for in-betweening
+**This is why pixel interpolation fails.** Blending or warping pixels has no idea of 3D structure, so forms melt and ghost. Instead:
+1. Think of each part as a solid volume turning in space
+2. Keep volumes consistent from frame to frame
+3. Draw rotation as rotation: features on a turning form foreshorten and move along arcs around the pivot, and features turning away from the viewer travel more than halfway by the middle frame
+4. Check volume and proportion in every frame against both neighboring keys
 
 ---
 
@@ -879,9 +853,9 @@ Create characters and motion that are pleasing to look at. Clear design, readabl
 - Pleasing proportions
 
 ### Implementation Guidelines
-- ANALYZER checks silhouette clarity of keyframes
-- VALIDATOR checks generated frames maintain appeal
-- Clean up messy lines in REFINER
+- Check the silhouette clarity of the keys
+- Check that in-betweens keep that appeal
+- Clean up messy lines during the fix cycles
 - Maintain clear silhouettes throughout motion
 
 ### Examples
@@ -905,8 +879,8 @@ Create characters and motion that are pleasing to look at. Clear design, readabl
 ### Conflicts
 - **Staging**: Appeal and staging work together (both about clarity)
 
-### Note for Telekinesis
-Mostly relevant for VALIDATOR (quality check) and REFINER (cleanup). Hard to quantify, but important for final quality.
+### Note for in-betweening
+Mostly a review concern: clean confident lines, the artist's own line weight and texture, readable silhouettes. Hard to quantify, but it decides whether a frame is usable.
 
 ---
 
@@ -931,98 +905,63 @@ How principles work together:
 
 ---
 
-## Decision Trees for Agents
-
-### PRINCIPLES Agent Decision Process
+## Choosing Which Principles Matter
 
 ```
-1. Analyze motion type:
-   - Is there rotation or swinging? → Arc (HIGH priority)
-   - Is there acceleration/deceleration? → Slow In/Out (HIGH priority)
-   - Is there impact or rapid motion? → Squash & Stretch (if flexible)
+1. Look at the motion type:
+   - Rotation or swinging? -> Arc (HIGH priority)
+   - Acceleration/deceleration? -> Slow In/Out (HIGH priority)
+   - Impact or rapid motion of a flexible form? -> Squash & Stretch
 
-2. Check motion magnitude:
-   - Large, sudden motion? → Anticipation (MEDIUM priority)
-   - Multiple parts with different rigidity? → Follow Through (HIGH priority)
+2. Look at the motion magnitude:
+   - Large, sudden motion? -> Anticipation (MEDIUM priority)
+   - Parts with different rigidity? -> Follow Through (HIGH priority)
 
-3. Analyze art style:
-   - Cartoon/stylized? → Exaggeration (MEDIUM priority)
-   - Realistic? → Exaggeration (LOW/NONE)
+3. Look at the art style:
+   - Cartoon/stylized? -> Exaggeration (MEDIUM priority)
+   - Realistic? -> Exaggeration (LOW/NONE)
 
-4. Check complexity:
-   - Multi-object scene? → Staging (MEDIUM priority)
-   - Long motion? → Secondary Action (LOW priority)
+4. Look at complexity:
+   - Several objects? -> Staging (MEDIUM priority)
+   - Long motion? -> Secondary Action (LOW priority)
 
 5. Always apply:
    - Timing (HIGH priority)
    - Solid Drawing (HIGH priority)
    - Appeal (MEDIUM priority)
-
-6. Return top 3-5 applicable principles with parameters
 ```
 
-### VALIDATOR Agent Checklist
+## Review Checklist
 
 ```
-For each generated frame:
-[DONE] Volume consistency (Solid Drawing)
-[DONE] Motion follows planned arc (Arc)
-[DONE] Frame spacing matches timing curve (Slow In/Out, Timing)
-[DONE] Deformations look natural (Squash & Stretch)
-[DONE] Parts motion is staggered if applicable (Follow Through)
-[DONE] Silhouette is clear (Appeal, Staging)
-[DONE] Lines are clean and consistent (Appeal)
-[DONE] No morphing artifacts (Solid Drawing)
-
-Assign scores per principle, weight by priority
+For each in-between:
+[ ] Volumes are consistent with the keys (Solid Drawing)
+[ ] Each moving part sits on its planned arc (Arc)
+[ ] Spacing matches the planned timing (Slow In/Out, Timing)
+[ ] Deformations look natural (Squash & Stretch)
+[ ] Loose parts lag the mass that drives them (Follow Through)
+[ ] Silhouette is clear (Appeal, Staging)
+[ ] Lines are clean and match the artist's line (Appeal)
+[ ] No ghosting, doubling or averaged mush (Solid Drawing)
+[ ] Occlusion is right: what is behind is drawn behind
 ```
 
 ---
 
-## Training Data for Agents
+## Worked Examples
 
-Example prompts for PRINCIPLES agent:
+**Ball bouncing**: Arc (parabolic trajectory), Slow In/Out (gravity), Squash & Stretch (the ball is flexible), Timing.
 
-**Input**: Ball bouncing (red→blue color change)
-**Output**:
-```json
-{
-  "applicable_principles": [
-    {"principle": "arc", "confidence": 0.98, "reason": "Parabolic trajectory"},
-    {"principle": "slow_in_slow_out", "confidence": 0.95, "reason": "Gravity acceleration"},
-    {"principle": "squash_and_stretch", "confidence": 0.90, "reason": "Ball is flexible"},
-    {"principle": "timing", "confidence": 1.0, "reason": "Always applicable"}
-  ]
-}
-```
-
-**Input**: Character head turn 45 degrees
-**Output**:
-```json
-{
-  "applicable_principles": [
-    {"principle": "arc", "confidence": 0.99, "reason": "Rotation around neck pivot"},
-    {"principle": "slow_in_slow_out", "confidence": 0.92, "reason": "Natural head motion"},
-    {"principle": "follow_through", "confidence": 0.85, "reason": "Hair/ears lag behind"},
-    {"principle": "timing", "confidence": 1.0, "reason": "Always applicable"}
-  ]
-}
-```
+**Character head turn, 45 degrees**: Arc (rotation around the neck pivot), Slow In/Out (natural head motion), Follow Through (hair and ears lag), Solid Drawing (features foreshorten as they turn).
 
 ---
 
-## Conclusion
+## Rules of Thumb from Hand In-Betweening
 
-This knowledge base provides structured information for AI agents to understand and apply animation principles. It should be referenced during:
-- **PRINCIPLES agent** reasoning
-- **PLANNER agent** parameter selection
-- **VALIDATOR agent** quality assessment
-- **REFINER agent** improvement decisions
-
-Update this document as we discover edge cases and refine parameters through testing.
-
----
-
-**Last Updated**: October 29, 2025
-**Version**: 1.0
-**Status**: Initial knowledge base for Telekinesis system
+- **Rotation, not translation.** A head tilting back moves on an arc about the neck. Facial features foreshorten. Ears swing back and out around the skull.
+- **Perspective spacing isn't linear.** Features turning away from the viewer move more than halfway by the middle frame (about 0.55-0.6 for the face on a head tilting back).
+- **Weight shift before a lift.** A cat lifting a paw shifts its weight away first. The paw lifts with a bent wrist, hanging down, close to the chest; then the elbow leads up and out; then the paw cocks.
+- **Arrival = cushion.** When two keys are nearly the same, treat the gap as a hold or settle, not new motion.
+- **Hidden parts must still move believably.** If a part is hidden in one key, work out where it physically is and whether any of it would show.
+- **Never average two drawings.** Averaging gives ghosting and mush. Every line in an in-between is drawn as a deliberate position on that part's path.
+- **Static parts are reused, not redrawn.** Copy unchanged pixels from the temporally nearest key; redrawing them causes jitter.
