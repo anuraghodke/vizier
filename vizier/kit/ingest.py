@@ -18,8 +18,10 @@ from .imgio import Background, coverage, detect_background, load_rgba
 def color_name(rgb) -> str:
     r, g, b = (int(v) for v in rgb)
     mx, mn = max(r, g, b), min(r, g, b)
+    if mx < 70:
+        return "black"
     if mx - mn < 28:
-        return "white" if mx > 215 else "black" if mx < 70 else "grey"
+        return "white" if mx > 215 else "grey"
     hsv = cv2.cvtColor(np.uint8([[[r, g, b]]]), cv2.COLOR_RGB2HSV)[0, 0]
     hue = int(hsv[0]) * 2
     for limit, name in ((15, "red"), (42, "orange"), (70, "yellow"), (165, "green"), (200, "cyan"),
@@ -105,7 +107,7 @@ def analyze(path) -> dict:
 
     dist = cv2.distanceTransform(ink.astype(np.uint8), cv2.DIST_L2, 5)
     skeleton = skeletonize(ink)
-    widths = 2.0 * dist[skeleton]
+    widths = 2.0 * dist[skeleton] - 1.0
     stroke_width = float(np.median(widths))
     # Filled shapes are far thicker than a line. Find them, then re-measure lines without them.
     thick = dist > 1.25 * stroke_width
@@ -120,7 +122,7 @@ def analyze(path) -> dict:
         fill_region |= blob
         fills.append({"bbox": _bbox(blob), "area": int(blob.sum()),
                       "rgb": [int(v) for v in arr[..., :3][labels == i].mean(axis=0).round()]})
-    line_widths = 2.0 * dist[skeleton & ~fill_region]
+    line_widths = 2.0 * dist[skeleton & ~fill_region] - 1.0
     if len(line_widths) > 50:
         stroke_width = float(np.median(line_widths))
     info["stroke_width"] = round(stroke_width, 1)
