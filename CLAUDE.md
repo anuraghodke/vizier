@@ -134,7 +134,7 @@ Views are scaled to fit 1568px. Read coordinates only from the grid labels, neve
   - Behind an open line: name the line and say which side of it is hidden: `"clip_behind": "neck_left", "clip_side": "right"` hides everything right of the neck line. Sides: `left`, `right`, `above`, `below`. The occluding line needs a `z` at least as high so it covers the cut edge.
   - Behind a shape: `"clip_behind": "body_fill"` (a fill or closed stroke) or `{"poly": [[x, y], ...]}` hides what lies inside it; `"side": "outside"` keeps only what lies inside.
   - A list applies several clips.
-- **style.json:** `colors` (named), `color` (default name), `width`, `taper`, `taper_length`, `edge_blur`, `fill_edge_blur`, `grain` and `fill_grain` `{lo, amt, blur}` (ink density is `lo + amt * noise`; raise `lo` if strokes look washed out next to the artist's), `wobble`, `seed`.
+- **style.json:** `colors` (named), `color` (default name), `width`, `taper`, `taper_length`, `edge_blur`, `fill_edge_blur`, `grain` and `fill_grain` `{lo, amt, blur}` (ink density is `lo + amt * noise`; raise `lo` if strokes look washed out next to the artist's), `edge_rough` (raggedness of the edge in pixels: 0 is a clean edge, about 2 gives a dry chalk edge; can also be set per stroke), `wobble`, `seed`.
 
 ### Known pitfalls
 
@@ -143,6 +143,7 @@ Views are scaled to fit 1568px. Read coordinates only from the grid labels, neve
 - **Erasing next to a line leaves seams or flat cut edges.** `measure` the line row by row and draw a short overlapping stroke along its exact centerline.
 - **Things drawn in front that should be behind.** Use `clip_behind` and `z`.
 - **Washed-out fills and strokes.** Match the artist's ink density, not just the color.
+- **Edges too clean.** A dry or chalky brush has a ragged edge. Compare edges with the key at 2-4x zoom and set `edge_rough` to match; don't try to fake it with heavy grain, which turns the ink salt-and-pepper.
 - **Stray non-ink pixels in the inputs** (smudges, specks). `ingest` lists them; drop them with `min_component` or an erase.
 - **Over-strict cleanup cuts real lines.** Always open the removed-ink view.
 - **Ambiguous anatomy in rough sketches.** Record it or ask; don't guess silently.

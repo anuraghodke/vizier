@@ -87,6 +87,16 @@ def test_clip_behind_fill_hides_inside():
     assert rgba[60, 100, 3] == 0 and rgba[60, 40, 3] == 255 and rgba[60, 160, 3] == 255
 
 
+def test_edge_rough_only_moves_the_edge():
+    doc = frame([line("a", [[20, 60], [180, 60]], width=20, edge_rough=2)])
+    rgba, _, _ = render(doc)
+    alpha = rgba[..., 3]
+    assert alpha[55:66, 40:160].min() == 255   # no holes inside the stroke
+    assert alpha[:40].max() == 0 and alpha[80:].max() == 0  # no specks away from it
+    edge = alpha[48:53, 40:160]
+    assert edge.min() < 60 and edge.max() > 200  # the edge itself is ragged
+
+
 def test_z_order():
     strokes = [line("front", [[20, 60], [180, 60]], z=5, color=[0, 255, 0]), line("back", [[100, 10], [100, 110]], z=1)]
     rgba, _, _ = render(frame(strokes))

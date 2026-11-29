@@ -43,13 +43,14 @@ def load_rgba(path: str | Path) -> np.ndarray:
 
 
 def save_rgba(arr: np.ndarray, path: str | Path, background: Background | None = None) -> None:
-    """Save an RGBA array. An opaque background is written as RGB, as the artist exported it."""
+    """Save an RGBA array as an RGBA PNG. With an opaque background the frame is
+    flattened onto it first, so every pixel is fully opaque, as in the artist's export."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if background is not None and not background.transparent:
-        Image.fromarray(flatten(arr, background.color)).save(path)
-    else:
-        Image.fromarray(arr, "RGBA").save(path)
+        rgb = flatten(arr, background.color)
+        arr = np.dstack([rgb, np.full(rgb.shape[:2], 255, np.uint8)])
+    Image.fromarray(arr, "RGBA").save(path)
 
 
 def detect_background(arr: np.ndarray) -> Background:

@@ -97,6 +97,7 @@
         "color": {"$ref": "#/$defs/color"},
         "opacity": {"type": "number", "minimum": 0, "maximum": 1},
         "grain": {"$ref": "#/$defs/grain"},
+        "edge_rough": {"type": "number", "minimum": 0, "description": "Raggedness of the edge in pixels; 0 is a clean edge."},
         "z": {"type": "number", "description": "Draw order; higher is in front. Default 1 (layers default 0)."},
         "clip_behind": {"oneOf": [{"$ref": "#/$defs/clip"}, {"type": "array", "items": {"$ref": "#/$defs/clip"}}]},
         "clip_side": {"enum": ["left", "right", "above", "below", "inside", "outside"]},

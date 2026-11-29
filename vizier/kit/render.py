@@ -28,6 +28,7 @@ DEFAULT_STYLE = {
     "fill_edge_blur": 1.2,
     "grain": {"lo": 0.78, "amt": 0.32, "blur": 0.7},
     "fill_grain": {"lo": 0.88, "amt": 0.14, "blur": 0.7},
+    "edge_rough": 0.0,
     "wobble": 0.0,
     "seed": 7,
 }
@@ -180,6 +181,15 @@ def fill_mask(stroke: dict, style: dict, size) -> tuple[Region, np.ndarray] | No
     poly = np.round(((outline - [region.x0, region.y0] + 0.5) * S - 0.5) * 8).astype(np.int32)
     cv2.fillPoly(hi, [poly], 255, cv2.LINE_8, 3)
     return region, _downsample(hi, region.shape, float(style["fill_edge_blur"]))
+
+
+def roughen(mask: np.ndarray, noise: np.ndarray, rough: float) -> np.ndarray:
+    """Break up a clean edge like a dry brush: soften it over `rough` pixels, then
+    let fine noise decide, pixel by pixel, where the ink ends. The noise only moves
+    the edge: it cannot add ink away from the stroke or open holes inside it."""
+    soft = cv2.GaussianBlur(mask, (0, 0), rough)
+    threshold = np.clip(0.5 + 0.4 * (noise - 0.5), 0.15, 0.85)
+    return np.clip((soft - threshold) * 4.0 + 0.5, 0.0, 1.0)
 
 
 def polygon_mask(poly, region: Region) -> np.ndarray:
@@ -409,6 +419,9 @@ def render_doc(doc: dict, doc_path: Path | None = None, style_override: str | No
         region, mask = made
         for clip in normalize_clips(item):
             mask = np.where(hidden_mask(clip, by_id, region), 0.0, mask)
+        rough = float(item.get("edge_rough", style.get("edge_rough", 0.0)))
+        if rough > 0:
+            mask = roughen(mask, canvas.noise(0.6)[region.slices], rough)
         grain = dict(style["fill_grain"] if item["kind"] == "fill" else style["grain"])
         grain.update(item.get("grain") or {})
         noise = canvas.noise(grain["blur"])[region.slices]
