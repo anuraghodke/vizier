@@ -184,3 +184,27 @@ def test_cli_end_to_end(key_png, tmp_path, monkeypatch, capsys):
     assert "y=27-33 (center 30," in out  # the rendered stroke, measured back at its coordinates
     assert Image.open(tmp_path / "out/f.png").mode == "RGBA"
     assert cli.main(["render", "missing.json"]) == 1
+
+
+def test_runner_prepare_and_prompt(key_png, tmp_path, capsys):
+    from vizier import run
+
+    assert run.main(["--prepare", "--keys", str(key_png), "--instruction", "one in-between", "--jobs-dir", str(tmp_path / "jobs"), "--job-id", "j"]) == 0
+    job = tmp_path / "jobs" / "j"
+    assert "job folder:" in capsys.readouterr().out
+    assert (job / "input" / "key.png").is_file() and not (job / "input" / "key.png").stat().st_mode & 0o222
+    assert all((job / d).is_dir() for d in ("work", "frames", "out"))
+    assert run.main(["--prepare", "--keys", str(key_png), "--instruction", "x", "--jobs-dir", str(tmp_path / "jobs"), "--job-id", "j"]) == 2
+
+    prompt = run.build_prompt(job, ["key.png"], "one in-between", 1, interactive=False)
+    assert "${CLAUDE_SKILL_DIR}" not in prompt and "$ARGUMENTS" not in prompt and not prompt.lstrip().startswith("---")
+    assert "## Improving the tools" in prompt and "## Stroke document" in prompt and str(run.REPO) in prompt
+
+
+def test_runner_reports_tool_changes():
+    from vizier import run
+
+    before = {"vizier/kit/a.py": "1", "tests/t.py": "1", "vizier/kit/gone.py": "1"}
+    after = {"vizier/kit/a.py": "2", "tests/t.py": "1", "vizier/kit/new.py": "1"}
+    assert run.tool_changes(before, after) == ["added vizier/kit/new.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
+    assert "vizier/kit/render.py" in run.tool_snapshot() and ".claude/skills/inbetween/SKILL.md" in run.tool_snapshot()

@@ -1,7 +1,7 @@
 # Animation Principles Knowledge Base
 
 **Purpose**: Reference for applying the 12 Principles of Animation when drawing in-betweens
-**Audience**: the Vizier in-betweening agent (see the root `CLAUDE.md` for the workflow) and anyone reviewing its work
+**Audience**: the Vizier in-betweening agent (see `.claude/skills/inbetween/SKILL.md` for the workflow) and anyone reviewing its work
 
 ---
 

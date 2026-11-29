@@ -4,11 +4,21 @@
 
 Creates jobs/<job_id>/, copies the keys in, writes the task prompt, starts the
 agent (headless by default) with Bash, Read, Write and Edit, and checks what it
-delivered. The agent follows the workflow in the repo's CLAUDE.md.
+delivered. The agent follows the `inbetween` skill (.claude/skills/inbetween/),
+the same workflow `/inbetween` loads in a Claude Code session; the runner puts
+its text in the prompt so nothing depends on skill discovery.
+
+The agent may improve the kit while it works. The runner records which kit,
+test and skill files changed during the run and whether the tests still pass.
+
+    python -m vizier.run --prepare --keys ... --instruction "..."
+
+only creates the job folder and prints where it is (used by the skill).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -21,12 +31,25 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-WORKFLOW = REPO / "CLAUDE.md"
+SKILL_DIR = REPO / ".claude" / "skills" / "inbetween"
+SKILL = SKILL_DIR / "SKILL.md"
+# What the agent is allowed to improve while it works; changes here are recorded per run.
+TOOL_PATHS = ("vizier", "tests", ".claude/skills")
 AGENT_TOOLS = "Bash,Read,Write,Edit,Glob,Grep"
 REQUIRED = ("plan.md", "review.md", "summary.md")
 
 
-def build_prompt(keys: list[str], instruction: str, inbetweens: int | None, interactive: bool) -> str:
+def workflow_text() -> str:
+    """The skill's body as the agent should read it when the runner starts it:
+    frontmatter removed and the skill's placeholders filled in."""
+    text = SKILL.read_text()
+    if text.startswith("---"):
+        text = text.split("---", 2)[2].lstrip("\n")
+    text = text.replace("${CLAUDE_SKILL_DIR}/../../..", str(REPO)).replace("${CLAUDE_SKILL_DIR}", str(SKILL_DIR))
+    return text.replace("$ARGUMENTS", "(not used: you were started by vizier.run; see the task above)")
+
+
+def build_prompt(job: Path, keys: list[str], instruction: str, inbetweens: int | None, interactive: bool) -> str:
     key_lines = "\n".join(f"  {i + 1}. input/{name}" for i, name in enumerate(keys))
     count = ""
     if inbetweens:
@@ -40,9 +63,10 @@ def build_prompt(keys: list[str], instruction: str, inbetweens: int | None, inte
         "This is a headless run: nobody can answer questions. Write ambiguities to questions.md, "
         "make the most reasonable choice, and say what you chose at the top of plan.md."
     )
-    return f"""You are running a Vizier in-betweening job. The current folder is the job folder.
+    return f"""You are running a Vizier in-betweening job, started by vizier.run.
 
-Follow "The in-betweening workflow" in {WORKFLOW} exactly (read that file first if it is not already in your context). The animation references it names are in {REPO / 'docs'}.
+Job folder (already created; it is the current folder): {job}
+Vizier repo root: {REPO}
 
 Key frames, in playback order:
 {key_lines}
@@ -53,12 +77,41 @@ The artist's instruction:
 {mode}
 
 Rules for this run:
-- Work only inside this job folder. Do not read other jobs, or the repo's fixtures/ and reference/ folders: they hold earlier answers and would spoil the result.
-- `vizier-kit` is on PATH. Run every command from this folder.
+- Do not read other jobs, or the repo's fixtures/ and reference/ folders: they hold earlier answers and would spoil the result.
+- `vizier-kit` is on PATH. Run every vizier-kit command from the job folder.
+- You may improve the kit as the workflow's "Improving the tools" section describes: edit files under {REPO / 'vizier'}, {REPO / 'tests'} and {SKILL_DIR}, run the tests with `{sys.executable} -m pytest` from the repo root, and do not commit.
 - Look at every view and render you make with the Read tool.
 - In review.md, start each render-and-fix cycle with a heading `## Cycle N`.
 - Deliver everything step 8 of the workflow lists: final PNGs and preview.gif in out/, plus plan.md, review.md and summary.md.
-"""
+
+Follow this workflow exactly.
+
+=== WORKFLOW (the `inbetween` skill, {SKILL}) ===
+
+{workflow_text()}"""
+
+
+def tool_snapshot() -> dict[str, str]:
+    """Content hash of every kit, test and skill file, to see what a run changed."""
+    snap = {}
+    for root in TOOL_PATHS:
+        for path in sorted((REPO / root).rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
+                snap[str(path.relative_to(REPO))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return snap
+
+
+def tool_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    changed = [f"modified {p}" for p in after if p in before and after[p] != before[p]]
+    changed += [f"added {p}" for p in after if p not in before]
+    changed += [f"removed {p}" for p in before if p not in after]
+    return sorted(changed)
+
+
+def tests_pass() -> tuple[bool, str]:
+    proc = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO, capture_output=True, text=True)
+    lines = (proc.stdout or proc.stderr).strip().splitlines()
+    return proc.returncode == 0, lines[-1] if lines else ""
 
 
 def create_job(keys: list[Path], jobs_dir: Path, job_id: str | None) -> tuple[Path, list[str]]:
@@ -164,12 +217,15 @@ def run_job(keys, instruction: str, inbetweens: int | None = None, jobs_dir=REPO
             model: str | None = None, timeout_min: float = 120, quiet: bool = False) -> dict:
     """Run a headless job to completion. Returns the run record (also written to run.json)."""
     job, names = create_job([Path(k) for k in keys], Path(jobs_dir), job_id)
-    prompt = build_prompt(names, instruction, inbetweens, interactive=False)
+    prompt = build_prompt(job, names, instruction, inbetweens, interactive=False)
     (job / "task.md").write_text(prompt)
     if not quiet:
         print(f"job folder: {job}\nagent running (log: {job / 'agent_log.jsonl'})", flush=True)
+    before = tool_snapshot()
     started = time.monotonic()
     result = run_headless(job, prompt, model, timeout_min, quiet)
+    changes = tool_changes(before, tool_snapshot())
+    tests_ok, tests_line = tests_pass() if changes else (None, "")
     record = {
         "job": str(job),
         "instruction": instruction,
@@ -179,9 +235,12 @@ def run_job(keys, instruction: str, inbetweens: int | None = None, jobs_dir=REPO
         "agent_turns": result.get("num_turns"),
         "agent_cost_usd": result.get("total_cost_usd"),
         "agent_final_message": result.get("result"),
+        "tool_changes": changes,
+        "tests_pass_after_tool_changes": tests_ok,
+        "tests_summary": tests_line,
         **collect(job, names),
     }
-    record["ok"] = not record["agent_error"] and not record["missing"]
+    record["ok"] = not record["agent_error"] and not record["missing"] and tests_ok is not False
     (job / "run.json").write_text(json.dumps(record, indent=2) + "\n")
     return record
 
@@ -198,6 +257,10 @@ def summarize(record: dict) -> str:
         lines.append(f"missing:       {', '.join(record['missing'])}")
     if record["agent_error"]:
         lines.append(f"agent error:   {record['agent_final_message']}")
+    if record.get("tool_changes"):
+        verdict = "tests pass" if record["tests_pass_after_tool_changes"] else f"TESTS FAIL: {record['tests_summary']}"
+        lines.append(f"tool changes:  {len(record['tool_changes'])} file(s), uncommitted, {verdict}")
+        lines += [f"                 {c}" for c in record["tool_changes"]]
     if record["has_questions"]:
         lines.append(f"questions for the artist: {Path(record['job']) / 'questions.md'}")
     lines.append(f"read next:     {Path(record['job']) / 'summary.md'}")
@@ -211,18 +274,28 @@ def main(argv=None) -> int:
     parser.add_argument("--instruction", required=True, help="what the artist wants, in their words")
     parser.add_argument("--inbetweens", type=int, help="in-betweens to draw between each pair of keys")
     parser.add_argument("--interactive", action="store_true", help="open an interactive Claude Code session instead of running headless")
+    parser.add_argument("--prepare", action="store_true", help="only create the job folder and print where it is; start no agent")
     parser.add_argument("--job-id", help="folder name under the jobs folder (default: timestamp + first key name)")
     parser.add_argument("--jobs-dir", default=str(REPO / "jobs"))
     parser.add_argument("--model", help="model alias or id to pass to claude")
     parser.add_argument("--timeout-min", type=float, default=120, help="stop a headless run after this long (default 120)")
     args = parser.parse_args(argv)
-    if shutil.which("claude") is None:
+    if not args.prepare and shutil.which("claude") is None:
         print("the `claude` CLI is not on PATH; install Claude Code and log in first", file=sys.stderr)
         return 2
     try:
+        if args.prepare:
+            job, names = create_job([Path(k) for k in args.keys], Path(args.jobs_dir), args.job_id)
+            (job / "task.md").write_text(
+                f"Key frames, in playback order:\n" + "".join(f"  {i + 1}. input/{n}\n" for i, n in enumerate(names))
+                + f"\nThe artist's instruction:\n{args.instruction}\n"
+                + (f"\nIn-betweens between each pair of keys: {args.inbetweens}\n" if args.inbetweens else ""))
+            print(f"job folder: {job}\nkeys:       {', '.join('input/' + n for n in names)}\n"
+                  f"vizier-kit: {Path(sys.executable).parent / 'vizier-kit'}\ntask:       {job / 'task.md'}")
+            return 0
         if args.interactive:
             job, names = create_job([Path(k) for k in args.keys], Path(args.jobs_dir), args.job_id)
-            prompt = build_prompt(names, args.instruction, args.inbetweens, interactive=True)
+            prompt = build_prompt(job, names, args.instruction, args.inbetweens, interactive=True)
             (job / "task.md").write_text(prompt)
             print(f"job folder: {job}")
             os.chdir(job)

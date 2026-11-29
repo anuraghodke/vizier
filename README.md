@@ -18,13 +18,16 @@ There is no fixed pipeline. A Claude Code agent does the in-betweening as open-e
 
 1. **`vizier-kit`**: image tools it calls from the shell. Gridded zooms, overlays, onion skins, exact line measurement, a stroke renderer, key-frame pixel reuse, GIF previews.
 2. **A stroke document per frame** (`frames/*.json`): raster layers reused from the keys plus named strokes with explicit points, widths, z-order and occlusion clips. The agent edits strokes, never pixels.
-3. **A written workflow** ([CLAUDE.md](CLAUDE.md)): take in the keys, measure, match parts, write a motion plan, draw, then verify by overlay and fix, usually over 3-5 cycles.
+3. **A written workflow**, the [`inbetween` skill](.claude/skills/inbetween/SKILL.md): take in the keys, measure, match parts, write a motion plan, draw, then verify by overlay and fix, usually over 3-5 cycles.
+
+The agent may also improve the kit while it works: fix a tool that misled it, or add one it needed. Those changes must stay general, keep the tests passing, and are left uncommitted for review.
 
 ```
 artist keys + instruction
         │
         ▼
-Claude Code agent ── follows CLAUDE.md, calls vizier-kit, may write ad-hoc scripts
+Claude Code agent ── follows the inbetween skill, calls vizier-kit,
+        │            may write ad-hoc scripts and improve the kit
         │
         ▼
 jobs/<job_id>/
@@ -50,6 +53,18 @@ source .venv/bin/activate
 
 ## Run a job
 
+There are two ways in, and both follow the same workflow.
+
+**As a skill, inside Claude Code.** Start `claude` in this repo and type:
+
+```
+/inbetween fixtures/yawning_cat_inbetween/input/Yawning_Cat_3.png fixtures/yawning_cat_inbetween/input/Yawning_Cat_4.png "Two keys of my cat yawning. Draw the one in-between, in my style."
+```
+
+The agent creates the job folder, works in your session, and can ask you questions as it goes.
+
+**From a terminal.**
+
 ```bash
 python -m vizier.run \
   --keys fixtures/yawning_cat_inbetween/input/Yawning_Cat_3.png \
@@ -58,7 +73,9 @@ python -m vizier.run \
   --inbetweens 1
 ```
 
-This runs headless and takes a while (correctness comes before speed for now). Add `--interactive` to work alongside the agent in a Claude Code session and answer its questions. Results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`.
+This runs headless and takes several minutes (correctness comes before speed for now). Add `--interactive` to open a Claude Code session on the job instead.
+
+Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`. If the agent changed any tool, `summary.md` lists the changes under "Tool changes", and a `vizier.run` job also records them in `run.json` along with whether the tests still pass. Review them with `git diff` and commit the ones you want.
 
 ## The tools on their own
 
@@ -73,7 +90,7 @@ vizier-kit points frames/mid.json                  # control points and stroke i
 vizier-kit preview a.png out/mid.png b.png --durations 600,150,600
 ```
 
-`vizier-kit <command> -h` lists every option. The stroke document format is described in [CLAUDE.md](CLAUDE.md) and defined in [vizier/kit/frame.schema.json](vizier/kit/frame.schema.json).
+`vizier-kit <command> -h` lists every option. The stroke document format is described in the [skill](.claude/skills/inbetween/SKILL.md) and defined in [vizier/kit/frame.schema.json](vizier/kit/frame.schema.json).
 
 ## Evaluation
 
@@ -92,7 +109,8 @@ Each run writes a side-by-side sheet (inputs, session output, new output) to `ev
 vizier/kit/    vizier-kit tools and the stroke document schema
 vizier/run.py  job runner
 vizier/eval.py fixture evaluation
-CLAUDE.md      the in-betweening workflow the agent follows
+.claude/skills/inbetween/  the in-betweening workflow the agent follows (also `/inbetween`)
+CLAUDE.md      project notes for anyone working in the repo
 docs/          animation references, the v2 plan (HANDOFF.md), milestone notes (NOTES.md)
 fixtures/      evaluation artwork and baselines
 reference/     scripts from the original hand-run session (for technique; they don't run as-is)
