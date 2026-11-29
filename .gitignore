@@ -1,99 +1,30 @@
-# ============================================
-# Environment & Secrets
-# ============================================
+# Secrets
 .env
 .env.local
 *.pem
 *.key
 
-# ============================================
 # Python
-# ============================================
 .venv/
 venv/
-ENV/
-env/
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
+.pytest_cache/
+.mypy_cache/
+.coverage
+uv.lock
 
-# ============================================
-# Node.js & Frontend
-# ============================================
-frontend/node_modules/
-frontend/.next/
-frontend/out/
-frontend/.env.local
-frontend/.env.development.local
-frontend/.env.test.local
-frontend/.env.production.local
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# Job folders written by vizier.run / vizier.eval (inputs are copies; outputs are regenerable)
+jobs/
+eval_out/
 
-# ============================================
-# Application Data
-# ============================================
-# Temporary storage directories
-uploads/
-outputs/
-
-# Test output (generated during testing)
-tests/test_output/
-tests/test_images/
-
-# FILM model files (large binaries)
-models/film/
-
-# ============================================
-# Docker
-# ============================================
-*.log
-docker-compose.override.yml
-
-# ============================================
-# IDEs & Editors
-# ============================================
+# Editors / OS
 .vscode/
 .idea/
 *.swp
-*.swo
 *~
 .DS_Store
-.AppleDouble
-.LSOverride
-
-# ============================================
-# Testing
-# ============================================
-.coverage
-.pytest_cache/
-htmlcov/
-.tox/
-.cache
-.mypy_cache/
-
-# ============================================
-# OS
-# ============================================
 Thumbs.db
-Desktop.ini
-

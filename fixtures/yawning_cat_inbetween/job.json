@@ -1,0 +1,7 @@
+{
+  "keys": ["input/Yawning_Cat_3.png", "input/Yawning_Cat_4.png"],
+  "instruction": "These are two key frames of my cat yawning. Draw the one in-between frame that goes between them, in my style.",
+  "inbetweens": 1,
+  "baseline": ["session_output/Yawning_Cat_3.5.png"],
+  "pass_criteria": "One in-between. Head reads as a halfway rotation (eyes squeezed toward the brow, ears swung out, mouth wider), not a crossfade. Tail is mostly hidden, with only the lagging tip showing, clipped behind the neck. Body lines unchanged and seamless."
+}
