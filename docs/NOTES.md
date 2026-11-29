@@ -54,3 +54,13 @@ Where to look (these folders are git-ignored; they are on Anura's machine):
 - `ingest` underestimates stroke width on art with mixed line weights (cheetah, punching cat), and does not flag the grey smudges in punching cat frame 5. Its style is a first guess the agent tunes.
 - `ingest` does not estimate `edge_rough`.
 - `check`, multi-frame jobs, restyle and color progression are M2; only the yawning cat has a `job.json`.
+
+**Outcome:** Anura judged the yawning-cat in-between a pass (29 Nov 2026).
+
+**Decisions on the handoff's open questions (§9), confirmed by Anura**
+
+1. Inputs: transparent and opaque PNGs, any canvas size.
+2. Output: PNG sequence only; no layered files for Procreate.
+3. Interaction: headless by default, with `--interactive` available.
+4. Style: a matching procedural texture is acceptable; no sampling of the artist's strokes.
+5. Scope: the artist says how many in-betweens; the agent does not decide timing passes.
