@@ -84,3 +84,5 @@ Asked for by Anura on 29 Nov 2026.
 - That run changed no tools, so no run has yet exercised the improve-the-kit path, and no full job has been run through `/inbetween` itself.
 - The agent did suggest a pitfall (a dark seam when a new fill sits under a reused line on opaque art) without adding it; it is now in the skill.
 - Two jobs running at once could edit the kit at the same time. Nothing guards against that.
+
+**No frontend** (Anura, 29 Nov 2026): the `inbetween` skill is the interface, so no web UI or API will be built. The old `frontend/` was already removed in the teardown and nothing replaces it; M4 in `HANDOFF.md` is updated to say so.

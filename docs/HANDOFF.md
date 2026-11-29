@@ -104,7 +104,7 @@ jobs/<job_id>/
 Delete outright. Don't archive or move to a `legacy/` folder; git history is the archive.
 
 - `backend/`: everything (FastAPI app, `telekinesis/` LangGraph agents, graph and state, all `services/` including RIFE, frame generator, Claude vision/principles/validation, routers, workers, models, Dockerfile)
-- `frontend/`: everything (old Vite/React UI; a new UI gets designed fresh in M4)
+- `frontend/`: everything (old Vite/React UI; it is not being replaced, see M4)
 - `tests/`: all existing tests (they test the old pipeline)
 - `scripts/`: all (`generate_test_images.py`, `multi_frame_interpolation.py`, README)
 - `docs/`: `CLAUDE.md`, `TELEKINESIS_PLAN.md`, `PHASE_0_TELEKINESIS_SUMMARY.md`, `PHASE_1_TELEKINESIS_SUMMARY.md`, `PHASE_2_TELEKINESIS_SUMMARY.md`, `PHASE_3_PLAN.md`, `PHASE_3_TELEKINESIS_SUMMARY.md`, plus any `docs/film/` remnants
@@ -280,9 +280,9 @@ Build these one at a time. Each ends with a short demo note for Anura in `docs/N
 - Build `vectorize`. The agent starts from candidate strokes instead of reading grids.
 - **Acceptance:** same fixture quality with fewer fix cycles or less hand-placed coordinate work. Report the before/after numbers.
 
-**M4: Artist loop and product surface**
+**M4: Artist loop**
 - Interactive questions (AskUserQuestion when run interactively; `questions.md` plus resume when headless).
-- A new minimal UI and API, designed fresh (the old frontend is gone). Start with whatever is simplest for reviewing frames and answering the agent's questions.
+- No web UI or API. Decided by Anura on 29 Nov 2026: the `inbetween` Claude skill (and `vizier.run` in a terminal) is the interface. Reviewing frames and answering the agent's questions happen in the Claude Code session and the job folder.
 - Let the artist nudge stroke points and re-render.
 
 **Not in scope until Anura says otherwise:** speed and cost work, RIFE or optical-flow tuning, shaded or colored-fill art beyond flat fills, deployment, Docker.
