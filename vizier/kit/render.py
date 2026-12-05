@@ -257,6 +257,25 @@ def normalize_clips(stroke: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- raster layers
 
+def _near_stroke_bodies(cov: np.ndarray, opts: dict) -> np.ndarray:
+    """Pixels that belong to a real stroke or fill: within `reach` px of solid ink
+    (coverage >= `solid`) that forms a body of at least `min_area` px. With
+    `min_width`, solid ink thinner than that many px does not count as a body.
+    Everything else is a faint construction line, a smudge or a speck."""
+    solid = (cov >= float(opts.get("solid", 0.5))).astype(np.uint8)
+    min_width = int(round(float(opts.get("min_width", 0))))
+    if min_width > 1:
+        solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (min_width, min_width)))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(solid, 8)
+    min_area = float(opts.get("min_area", 200))
+    body = np.isin(labels, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= min_area])
+    reach = int(round(float(opts.get("reach", 3)))) + (min_width // 2 if min_width > 1 else 0)
+    if reach > 0:
+        size = 2 * reach + 1
+        body = cv2.dilate(body.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))).astype(bool)
+    return body
+
+
 def raster_layer(spec: dict, size, source_path: Path):
     """Pixels reused from a key frame.
 
@@ -283,6 +302,8 @@ def raster_layer(spec: dict, size, source_path: Path):
         n, labels, stats, _ = cv2.connectedComponentsWithStats(original.astype(np.uint8), 8)
         small = np.isin(labels, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] < spec["min_component"]])
         alpha[small] = 0
+    if spec.get("drop_faint"):
+        alpha[~_near_stroke_bodies(coverage(arr, bg), spec["drop_faint"])] = 0
     if spec.get("only_color"):
         target = np.array(spec["only_color"]["color"], np.float32)
         tol = float(spec["only_color"].get("tol", 60))

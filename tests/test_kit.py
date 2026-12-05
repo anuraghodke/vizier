@@ -137,6 +137,34 @@ def test_raster_layer_reuses_pixels_exactly_and_erases(key_png):
     assert report["removed_ink"].sum() == 48 * 6
 
 
+def test_raster_drop_faint_keeps_stroke_bodies_and_their_soft_edges(tmp_path):
+    arr = np.zeros((H, W, 4), np.uint8)
+    arr[..., :3] = (88, 141, 243)
+    arr[40:52, 20:180, 3] = 255   # a solid stroke
+    arr[38:40, 20:180, 3] = 60    # its soft edge
+    arr[80:83, 20:180, 3] = 50    # a faint construction line
+    arr[100:103, 30:33, 3] = 255  # a speck
+    arr[10:12, 20:180, 3] = 255   # a solid hairline
+    arr[arr[..., 3] == 0] = 0
+    path = tmp_path / "rough.png"
+    Image.fromarray(arr, "RGBA").save(path)
+
+    layer = {"type": "raster", "source": str(path), "drop_faint": {"min_area": 100}}
+    rgba, _, report = render(frame([], layers=[layer]))
+    assert np.array_equal(rgba[38:52], arr[38:52])   # stroke and soft edge, pixel for pixel
+    assert np.array_equal(rgba[10:12], arr[10:12])   # hairline kept by default
+    assert rgba[80:83, :, 3].max() == 0 and rgba[100:103, :, 3].max() == 0
+    assert report["removed_ink"].sum() == 3 * 160 + 9
+
+    layer["drop_faint"]["min_width"] = 5
+    rgba, _, _ = render(frame([], layers=[layer]))
+    assert rgba[10:12, :, 3].max() == 0              # hairline dropped
+    assert np.array_equal(rgba[38:52], arr[38:52])
+
+    plain, _, _ = render(frame([], layers=[{"type": "raster", "source": str(path)}]))
+    assert np.array_equal(plain, arr)                # without the option nothing changes
+
+
 def test_raster_recolor(key_png):
     layer = {"type": "raster", "source": str(key_png), "recolor": [209, 72, 40]}
     rgba, _, _ = render(frame([], layers=[layer]))

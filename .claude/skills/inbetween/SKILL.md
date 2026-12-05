@@ -140,7 +140,7 @@ Views are scaled to fit 1568px. Read coordinates only from the grid labels, neve
 ```
 
 - `canvas.background`: `null` for transparent art, `[r, g, b]` for opaque. Match the keys.
-- **Raster layer:** `source` key; `keep` rectangles and `keep_polys` (omit both to keep everything); `erase` rectangles and `erase_polys`; optional `recolor`, `opacity`, `min_component` (drop specks under N px), `z` (default 0). Pixels are copied exactly.
+- **Raster layer:** `source` key; `keep` rectangles and `keep_polys` (omit both to keep everything); `erase` rectangles and `erase_polys`; optional `recolor`, `opacity`, `min_component` (drop specks under N px), `drop_faint` `{solid, min_area, reach, min_width}` (keep only ink within `reach` px of a solid stroke body; drops faint construction lines, smudges and specks; `min_width` also drops solid hairlines thinner than that), `z` (default 0). Pixels are copied exactly.
 - **Stroke:** `id` (unique), `part` (same names in every frame), `kind` `line` or `fill`, `points`. A spline passes through every point; `"smooth": false` gives straight segments.
   - line: `width` or per-point `widths`; `taper` `[start, end]` width factors (1 = blunt); `taper_length`; `closed`.
   - `color`: a name from `style.json`, `[r, g, b]` or `"#rrggbb"`. `opacity`, `grain` `{lo, amt, blur}` override the style.
@@ -191,7 +191,7 @@ Never edit the keys in `input/`, anything in `fixtures/` or `reference/`, or ano
 - **A new fill under a reused line shows a dark dotted seam** (opaque art). The reused line's soft edge pixels are copied at full strength, so they don't blend with what is beneath. Put the fill above the raster layer, clip it at the line's centerline, and draw a covering stroke on top.
 - **Washed-out fills and strokes.** Match the artist's ink density, not just the color.
 - **Edges too clean.** A dry or chalky brush has a ragged edge. Compare edges with the key at 2-4x zoom and set `edge_rough` to match; don't try to fake it with heavy grain, which turns the ink salt-and-pepper.
-- **Stray non-ink pixels in the inputs** (smudges, specks). `ingest` lists them; drop them with `min_component` or an erase.
+- **Stray non-ink pixels in the inputs** (smudges, specks). `ingest` lists them; drop them with `min_component`, `drop_faint` (also takes faint sketch lines that touch nothing solid) or an erase.
 - **Over-strict cleanup cuts real lines.** Always open the removed-ink view.
 - **Ambiguous anatomy in rough sketches.** Record it or ask; don't guess silently.
 
