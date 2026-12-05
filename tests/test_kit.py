@@ -208,3 +208,55 @@ def test_runner_reports_tool_changes():
     after = {"vizier/kit/a.py": "2", "tests/t.py": "1", "vizier/kit/new.py": "1"}
     assert run.tool_changes(before, after) == ["added vizier/kit/new.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
     assert "vizier/kit/render.py" in run.tool_snapshot() and ".claude/skills/inbetween/SKILL.md" in run.tool_snapshot()
+
+
+def test_propose_builds_a_branch_with_only_the_jobs_tool_changes(tmp_path):
+    import subprocess
+
+    from vizier import propose, run
+
+    def git(*args, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                              cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+    origin, repo, job = tmp_path / "origin.git", tmp_path / "repo", tmp_path / "jobs" / "j 1"
+    git("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
+    git("clone", "-q", str(origin), str(repo), cwd=tmp_path)
+    git("config", "user.name", "t", cwd=repo)
+    git("config", "user.email", "t@example.com", cwd=repo)
+    for path, text in {"vizier/kit/a.py": "a = 1\n", "vizier/kit/gone.py": "x\n", "tests/t.py": "t\n",
+                       ".claude/skills/s/SKILL.md": "skill\n", "notes.txt": "mine\n"}.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", "init", cwd=repo)
+    git("push", "-q", "origin", "HEAD:main", cwd=repo)
+    git("checkout", "-q", "-b", "my-work", cwd=repo)
+
+    job.mkdir(parents=True)
+    run.save_snapshot(job, repo)
+    assert propose.propose(job, repo=repo, tests=(True, "ok"))["status"] == "no_changes"
+
+    (repo / "vizier/kit/a.py").write_text("a = 2\n")
+    (repo / "vizier/kit/new.py").write_text("new\n")
+    (repo / "vizier/kit/gone.py").unlink()
+    (repo / "notes.txt").write_text("not a tool file\n")
+    (job / "summary.md").write_text("# Summary\n\n## Tool changes\n\n- a.py: fixed\n\n## Next\n\nno\n")
+    assert propose.tool_changes_section(job) == "- a.py: fixed"
+
+    failing = propose.propose(job, repo=repo, tests=(False, "1 failed"))
+    assert failing["status"] == "skipped" and "1 failed" in failing["reason"]
+
+    result = propose.propose(job, dry_run=True, repo=repo, tests=(True, "ok"))
+    assert result["status"] == "dry_run" and result["branch"] == "kit/j-1"
+    assert result["changes"] == ["added vizier/kit/new.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
+    names = git("diff", "--name-status", "origin/main", "kit/j-1", cwd=repo).split()
+    assert names == ["M", "vizier/kit/a.py", "D", "vizier/kit/gone.py", "A", "vizier/kit/new.py"]
+    assert git("show", "kit/j-1:vizier/kit/a.py", cwd=repo) == "a = 2\n"
+    # the checkout is exactly as the job left it: same branch, same uncommitted files, no leftover worktree
+    assert git("branch", "--show-current", cwd=repo).strip() == "my-work"
+    assert (repo / "vizier/kit/a.py").read_text() == "a = 2\n" and not (repo / "vizier/kit/gone.py").exists()
+    assert len(git("worktree", "list", cwd=repo).splitlines()) == 1
+
+    body = propose.pr_body(job, result["changes"], "ok", [])
+    assert "- a.py: fixed" in body and "modified vizier/kit/a.py" in body and "Next" not in body

@@ -168,7 +168,12 @@ Anything specific to this one shot stays a throwaway script in `work/`.
 3. **Test it.** Add or update a test in `tests/test_kit.py`, then run `.venv/bin/python -m pytest` from the repo root. It must pass before you rely on the change. If you can't get it to pass, undo your change and work around the problem in `work/`.
 4. **Keep the docs true.** If you add a command or a stroke or style field, update the tables and format notes in this file (`.claude/skills/inbetween/SKILL.md`) and `vizier/kit/frame.schema.json`.
 5. **Re-verify.** After a kit change, re-render and run the verify step again; never assume the frame is unchanged.
-6. **Leave it for review.** Don't commit or push. List every kit, test or skill file you changed in `summary.md` under a "Tool changes" heading: what changed, why, and which test covers it.
+6. **Send it for review.** List every kit, test or skill file you changed in `summary.md` under a "Tool changes" heading: what changed, why, and which test covers it. That section becomes the pull request description, so write it for someone who has not seen this job, and keep the artist's instruction and artwork out of it.
+7. **Open the pull request.** Don't commit or push by hand. Once the job is delivered, run this from the repo root:
+   ```bash
+   .venv/bin/python -m vizier.propose <job folder>
+   ```
+   It puts only the tool files this job changed on a new branch from `origin/main`, opens a pull request against `main` and prints the link; the checkout and its current branch are not touched. Put the link in `summary.md` and in your final message. If it prints a reason instead of a link, report that reason and leave the changes uncommitted; don't work around it. Skip this rule in a headless run: `vizier.run` opens the pull request itself after you finish.
 
 You may add a line to [Known pitfalls](#known-pitfalls) when you learn something that would have saved you a cycle. Don't rewrite the ground rules or the steps; if you think one is wrong, say so in `summary.md`.
 

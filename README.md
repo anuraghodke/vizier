@@ -20,7 +20,7 @@ There is no fixed pipeline. A Claude Code agent does the in-betweening as open-e
 2. **A stroke document per frame** (`frames/*.json`): raster layers reused from the keys plus named strokes with explicit points, widths, z-order and occlusion clips. The agent edits strokes, never pixels.
 3. **A written workflow**, the [`inbetween` skill](.claude/skills/inbetween/SKILL.md): take in the keys, measure, match parts, write a motion plan, draw, then verify by overlay and fix, usually over 3-5 cycles.
 
-The agent may also improve the kit while it works: fix a tool that misled it, or add one it needed. Those changes must stay general, keep the tests passing, and are left uncommitted for review.
+The agent may also improve the kit while it works: fix a tool that misled it, or add one it needed. Those changes must stay general, keep the tests passing, and are sent to you as a pull request against `main`.
 
 ```
 artist keys + instruction
@@ -75,7 +75,7 @@ python -m vizier.run \
 
 This runs headless and takes several minutes (correctness comes before speed for now). Add `--interactive` to open a Claude Code session on the job instead.
 
-Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`. If the agent changed any tool, `summary.md` lists the changes under "Tool changes", and a `vizier.run` job also records them in `run.json` along with whether the tests still pass. Review them with `git diff` and commit the ones you want.
+Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`. If the agent changed any tool, `summary.md` lists the changes under "Tool changes", and a `vizier.run` job also records them in `run.json` along with whether the tests still pass. When the tests pass, the changes are also opened as a pull request against `main` (`python -m vizier.propose <job folder>`; `vizier.run` does it for a headless job, the agent does it in a session, and `--no-pr` turns it off). This needs the `gh` CLI, logged in, and write access to the repo: the branch is pushed to the repo itself, never to a fork, so ask the owner to add you as a collaborator. Collaborators can push branches but `main` only takes pull requests the owner has approved. Your checkout is not touched: the changes stay uncommitted there, so discard them once the pull request is merged.
 
 ## The tools on their own
 

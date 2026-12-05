@@ -9,7 +9,9 @@ the same workflow `/inbetween` loads in a Claude Code session; the runner puts
 its text in the prompt so nothing depends on skill discovery.
 
 The agent may improve the kit while it works. The runner records which kit,
-test and skill files changed during the run and whether the tests still pass.
+test and skill files changed during the run and whether the tests still pass,
+and, when they do, opens a pull request against main with those changes
+(see vizier.propose; --no-pr turns that off).
 
     python -m vizier.run --prepare --keys ... --instruction "..."
 
@@ -37,6 +39,8 @@ SKILL = SKILL_DIR / "SKILL.md"
 TOOL_PATHS = ("vizier", "tests", ".claude/skills")
 AGENT_TOOLS = "Bash,Read,Write,Edit,Glob,Grep"
 REQUIRED = ("plan.md", "review.md", "summary.md")
+# Written into each job folder when it is created: the state of the tool files before the agent touched them.
+SNAPSHOT = ".tool_snapshot.json"
 
 
 def workflow_text() -> str:
@@ -63,6 +67,11 @@ def build_prompt(job: Path, keys: list[str], instruction: str, inbetweens: int |
         "This is a headless run: nobody can answer questions. Write ambiguities to questions.md, "
         "make the most reasonable choice, and say what you chose at the top of plan.md."
     )
+    pull_request = (
+        f"when the job is delivered, open the pull request with `{sys.executable} -m vizier.propose {job}`"
+        if interactive else
+        "do not run vizier.propose, because vizier.run opens the pull request after you finish"
+    )
     return f"""You are running a Vizier in-betweening job, started by vizier.run.
 
 Job folder (already created; it is the current folder): {job}
@@ -79,7 +88,7 @@ The artist's instruction:
 Rules for this run:
 - Do not read other jobs, or the repo's fixtures/ and reference/ folders: they hold earlier answers and would spoil the result.
 - `vizier-kit` is on PATH. Run every vizier-kit command from the job folder.
-- You may improve the kit as the workflow's "Improving the tools" section describes: edit files under {REPO / 'vizier'}, {REPO / 'tests'} and {SKILL_DIR}, run the tests with `{sys.executable} -m pytest` from the repo root, and do not commit.
+- You may improve the kit as the workflow's "Improving the tools" section describes: edit files under {REPO / 'vizier'}, {REPO / 'tests'} and {SKILL_DIR}, run the tests with `{sys.executable} -m pytest` from the repo root. Do not commit or push by hand; {pull_request}.
 - Look at every view and render you make with the Read tool.
 - In review.md, start each render-and-fix cycle with a heading `## Cycle N`.
 - Deliver everything step 8 of the workflow lists: final PNGs and preview.gif in out/, plus plan.md, review.md and summary.md.
@@ -91,14 +100,24 @@ Follow this workflow exactly.
 {workflow_text()}"""
 
 
-def tool_snapshot() -> dict[str, str]:
+def tool_snapshot(repo: Path = REPO) -> dict[str, str]:
     """Content hash of every kit, test and skill file, to see what a run changed."""
     snap = {}
     for root in TOOL_PATHS:
-        for path in sorted((REPO / root).rglob("*")):
+        for path in sorted((repo / root).rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
-                snap[str(path.relative_to(REPO))] = hashlib.sha256(path.read_bytes()).hexdigest()
+                snap[str(path.relative_to(repo))] = hashlib.sha256(path.read_bytes()).hexdigest()
     return snap
+
+
+def save_snapshot(job: Path, repo: Path = REPO) -> dict[str, str]:
+    """Record the tool files as they are now, and which of them already have uncommitted edits,
+    so vizier.propose can tell later what this job changed."""
+    files = tool_snapshot(repo)
+    status = subprocess.run(["git", "status", "--porcelain", "--", *TOOL_PATHS], cwd=repo, capture_output=True, text=True)
+    dirty = sorted(line[3:].strip() for line in status.stdout.splitlines()) if status.returncode == 0 else []
+    (job / SNAPSHOT).write_text(json.dumps({"files": files, "dirty": dirty}, indent=2) + "\n")
+    return files
 
 
 def tool_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
@@ -108,8 +127,8 @@ def tool_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return sorted(changed)
 
 
-def tests_pass() -> tuple[bool, str]:
-    proc = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO, capture_output=True, text=True)
+def tests_pass(repo: Path = REPO) -> tuple[bool, str]:
+    proc = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=repo, capture_output=True, text=True)
     lines = (proc.stdout or proc.stderr).strip().splitlines()
     return proc.returncode == 0, lines[-1] if lines else ""
 
@@ -131,6 +150,7 @@ def create_job(keys: list[Path], jobs_dir: Path, job_id: str | None) -> tuple[Pa
         dest = job / "input" / key.name
         shutil.copyfile(key, dest)
         dest.chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)  # the keys are the artist's: read-only
+    save_snapshot(job)
     return job, names
 
 
@@ -214,18 +234,22 @@ def collect(job: Path, key_names: list[str]) -> dict:
 
 
 def run_job(keys, instruction: str, inbetweens: int | None = None, jobs_dir=REPO / "jobs", job_id: str | None = None,
-            model: str | None = None, timeout_min: float = 120, quiet: bool = False) -> dict:
+            model: str | None = None, timeout_min: float = 120, quiet: bool = False, open_pr: bool = True) -> dict:
     """Run a headless job to completion. Returns the run record (also written to run.json)."""
     job, names = create_job([Path(k) for k in keys], Path(jobs_dir), job_id)
     prompt = build_prompt(job, names, instruction, inbetweens, interactive=False)
     (job / "task.md").write_text(prompt)
     if not quiet:
         print(f"job folder: {job}\nagent running (log: {job / 'agent_log.jsonl'})", flush=True)
-    before = tool_snapshot()
+    before = json.loads((job / SNAPSHOT).read_text())["files"]
     started = time.monotonic()
     result = run_headless(job, prompt, model, timeout_min, quiet)
     changes = tool_changes(before, tool_snapshot())
     tests_ok, tests_line = tests_pass() if changes else (None, "")
+    tool_pr = None
+    if changes and open_pr:
+        from vizier.propose import propose  # imported here: vizier.propose imports this module
+        tool_pr = propose(job, tests=(tests_ok, tests_line))
     record = {
         "job": str(job),
         "instruction": instruction,
@@ -238,6 +262,7 @@ def run_job(keys, instruction: str, inbetweens: int | None = None, jobs_dir=REPO
         "tool_changes": changes,
         "tests_pass_after_tool_changes": tests_ok,
         "tests_summary": tests_line,
+        "tool_pr": tool_pr,
         **collect(job, names),
     }
     record["ok"] = not record["agent_error"] and not record["missing"] and tests_ok is not False
@@ -261,6 +286,9 @@ def summarize(record: dict) -> str:
         verdict = "tests pass" if record["tests_pass_after_tool_changes"] else f"TESTS FAIL: {record['tests_summary']}"
         lines.append(f"tool changes:  {len(record['tool_changes'])} file(s), uncommitted, {verdict}")
         lines += [f"                 {c}" for c in record["tool_changes"]]
+        if record.get("tool_pr"):
+            from vizier.propose import describe
+            lines += [f"                 {line}" for line in describe(record["tool_pr"]).splitlines()]
     if record["has_questions"]:
         lines.append(f"questions for the artist: {Path(record['job']) / 'questions.md'}")
     lines.append(f"read next:     {Path(record['job']) / 'summary.md'}")
@@ -278,6 +306,7 @@ def main(argv=None) -> int:
     parser.add_argument("--job-id", help="folder name under the jobs folder (default: timestamp + first key name)")
     parser.add_argument("--jobs-dir", default=str(REPO / "jobs"))
     parser.add_argument("--model", help="model alias or id to pass to claude")
+    parser.add_argument("--no-pr", action="store_true", help="don't open a pull request for tool changes the agent made")
     parser.add_argument("--timeout-min", type=float, default=120, help="stop a headless run after this long (default 120)")
     args = parser.parse_args(argv)
     if not args.prepare and shutil.which("claude") is None:
@@ -301,7 +330,8 @@ def main(argv=None) -> int:
             os.chdir(job)
             cmd = ["claude", prompt, "--add-dir", str(REPO)] + (["--model", args.model] if args.model else [])
             os.execvpe("claude", cmd, agent_env())
-        record = run_job(args.keys, args.instruction, args.inbetweens, args.jobs_dir, args.job_id, args.model, args.timeout_min)
+        record = run_job(args.keys, args.instruction, args.inbetweens, args.jobs_dir, args.job_id, args.model, args.timeout_min,
+                         open_pr=not args.no_pr)
     except (FileNotFoundError, FileExistsError, ValueError) as err:
         print(f"vizier.run: {err}", file=sys.stderr)
         return 2
