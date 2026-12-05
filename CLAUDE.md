@@ -15,8 +15,8 @@ If you were started inside a `jobs/<id>/` folder, or asked to in-between, clean 
 
 ## Developing
 
-- Python package `vizier/`: `vizier/kit/` (the `vizier-kit` tools), `vizier/run.py` (job runner), `vizier/propose.py` (pull request for the agent's tool changes), `vizier/eval.py` (fixture evaluation). The workflow lives in `.claude/skills/inbetween/SKILL.md`.
-- The in-betweening agent is allowed to change `vizier/kit/`, `tests/` and the skill while it works a job (see the skill's "Improving the tools"). Those changes go to a pull request against `main`, opened by `python -m vizier.propose <job folder>`: `vizier.run` runs it after a headless job (and records the result in `run.json`), and an interactive agent runs it at the end of the job. The checkout itself is left as it was, changes uncommitted.
+- Python package `vizier/`: `vizier/kit/` (the `vizier-kit` tools), `vizier/run.py` (job runner), `vizier/propose.py` (proposes the agent's tool changes as pull requests), `vizier/eval.py` (fixture evaluation). The workflow lives in `.claude/skills/inbetween/SKILL.md`.
+- The in-betweening agent is allowed to change `vizier/kit/`, `tests/` and the skill while it works a job (see the skill's "Improving the tools"). It proposes each change separately with `python -m vizier.propose <job folder> --title ... --why ...`, which sends the change to the repo as a `[kit-change]` issue carrying a patch; `.github/workflows/kit-change.yml` turns each issue into a pull request against `main`. Nothing is committed or pushed from the checkout, and nobody needs write access or a fork. `vizier.run` records the proposals in `run.json` and proposes anything the agent left.
 - Setup: `uv venv && uv pip install -e ".[dev]"`. Tests: `.venv/bin/python -m pytest`.
 - `fixtures/` holds Anura's original artwork plus the outputs of the hand-run session that proved the approach. They are for evaluation only, and the session outputs are a baseline to beat, not ground truth.
 - `reference/` holds that session's throwaway scripts. Read them for technique; they don't run as-is.

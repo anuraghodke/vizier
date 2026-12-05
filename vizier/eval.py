@@ -74,7 +74,7 @@ def main(argv=None) -> int:
         print(f"=== {name}", flush=True)
         record = run_job([spec["dir"] / k for k in spec["keys"]], spec["instruction"], spec.get("inbetweens"),
                          job_id=f"eval-{stamp}-{name}", model=args.model, timeout_min=args.timeout_min,
-                         open_pr=False)  # an evaluation only measures; it never sends tool changes anywhere
+                         open_pr=False)  # an evaluation only measures; it never proposes tool changes
         print(summarize(record))
         sheet_path = out_dir / name / f"comparison-{stamp}.png"
         if record["outputs"]:

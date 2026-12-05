@@ -210,21 +210,25 @@ def test_runner_reports_tool_changes():
     assert "vizier/kit/render.py" in run.tool_snapshot() and ".claude/skills/inbetween/SKILL.md" in run.tool_snapshot()
 
 
-def test_propose_builds_a_branch_with_only_the_jobs_tool_changes(tmp_path):
+def test_propose_sends_each_tool_change_as_its_own_patch(tmp_path, monkeypatch):
+    import importlib.util
     import subprocess
 
     from vizier import propose, run
+
+    spec = importlib.util.spec_from_file_location("kit_change_to_pr", run.REPO / ".github/scripts/kit_change_to_pr.py")
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    assert (server.PREFIX, server.PAYLOAD, server.BEGIN, server.END) == (propose.PREFIX, propose.PAYLOAD, propose.BEGIN, propose.END)
 
     def git(*args, cwd):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
                               cwd=cwd, check=True, capture_output=True, text=True).stdout
 
-    origin, repo, job = tmp_path / "origin.git", tmp_path / "repo", tmp_path / "jobs" / "j 1"
+    origin, repo, job = tmp_path / "origin.git", tmp_path / "repo", tmp_path / "jobs" / "j1"
     git("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
     git("clone", "-q", str(origin), str(repo), cwd=tmp_path)
-    git("config", "user.name", "t", cwd=repo)
-    git("config", "user.email", "t@example.com", cwd=repo)
-    for path, text in {"vizier/kit/a.py": "a = 1\n", "vizier/kit/gone.py": "x\n", "tests/t.py": "t\n",
+    for path, text in {"vizier/kit/a.py": "a = 1\n", "vizier/kit/gone.py": "x\n", "tests/t.py": "one\ntwo\nthree\n",
                        ".claude/skills/s/SKILL.md": "skill\n", "notes.txt": "mine\n"}.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text(text)
@@ -232,31 +236,70 @@ def test_propose_builds_a_branch_with_only_the_jobs_tool_changes(tmp_path):
     git("commit", "-q", "-m", "init", cwd=repo)
     git("push", "-q", "origin", "HEAD:main", cwd=repo)
     git("checkout", "-q", "-b", "my-work", cwd=repo)
+    sent = []
+    monkeypatch.setattr(propose, "open_issue", lambda repo, title, body: sent.append((title, body)) or f"https://github.com/o/r/issues/{6 + len(sent)}")
+    monkeypatch.delenv(run.NO_PR_ENV, raising=False)
 
     job.mkdir(parents=True)
     run.save_snapshot(job, repo)
     assert propose.propose(job, repo=repo, tests=(True, "ok"))["status"] == "no_changes"
 
+    # first change: touches three kit files and a test; a file outside the tool folders is not part of it
     (repo / "vizier/kit/a.py").write_text("a = 2\n")
     (repo / "vizier/kit/new.py").write_text("new\n")
     (repo / "vizier/kit/gone.py").unlink()
+    (repo / "tests/t.py").write_text("one\ntwo\nthree\nfour\n")
     (repo / "notes.txt").write_text("not a tool file\n")
-    (job / "summary.md").write_text("# Summary\n\n## Tool changes\n\n- a.py: fixed\n\n## Next\n\nno\n")
-    assert propose.tool_changes_section(job) == "- a.py: fixed"
-
+    status_before = git("status", "--porcelain", cwd=repo)
     failing = propose.propose(job, repo=repo, tests=(False, "1 failed"))
     assert failing["status"] == "skipped" and "1 failed" in failing["reason"]
+    monkeypatch.setenv(run.NO_PR_ENV, "1")
+    assert propose.propose(job, repo=repo, tests=(True, "ok"))["status"] == "skipped"
+    monkeypatch.delenv(run.NO_PR_ENV)
+    dry = propose.propose(job, "Fix a", "a was wrong", dry_run=True, repo=repo, tests=(True, "ok"))
+    assert dry["status"] == "dry_run" and not sent
+    first = propose.propose(job, "Fix a", "a was wrong", repo=repo, tests=(True, "ok"))
+    assert first["status"] == "opened" and first["url"].endswith("/issues/7") and not first["waits"]
+    assert first["changes"] == ["added vizier/kit/new.py", "modified tests/t.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
+    assert sent[0][0] == "Fix a" and "a was wrong" in sent[0][1] and len(sent) == 1
+    assert propose.propose(job, repo=repo, tests=(True, "ok"))["status"] == "no_changes"
 
-    result = propose.propose(job, dry_run=True, repo=repo, tests=(True, "ok"))
-    assert result["status"] == "dry_run" and result["branch"] == "kit/j-1"
-    assert result["changes"] == ["added vizier/kit/new.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
-    names = git("diff", "--name-status", "origin/main", "kit/j-1", cwd=repo).split()
-    assert names == ["M", "vizier/kit/a.py", "D", "vizier/kit/gone.py", "A", "vizier/kit/new.py"]
-    assert git("show", "kit/j-1:vizier/kit/a.py", cwd=repo) == "a = 2\n"
-    # the checkout is exactly as the job left it: same branch, same uncommitted files, no leftover worktree
+    # second change: only the new edits, and it builds on the first (same lines of the test file)
+    (repo / "tests/t.py").write_text("one\ntwo\nthree\nfour\nfive\n")
+    second = propose.propose(job, "Add five", "needed", repo=repo, tests=(True, "ok"))
+    assert second["status"] == "opened" and second["changes"] == ["modified tests/t.py"] and second["waits"]
+    assert "#7" in sent[1][1] and "once they are merged" in sent[1][1]
+    assert [p["title"] for p in propose.proposals(job)] == ["Fix a", "Add five"]
+    # the checkout is exactly as the agent left it: same branch, same uncommitted files, nothing staged
     assert git("branch", "--show-current", cwd=repo).strip() == "my-work"
-    assert (repo / "vizier/kit/a.py").read_text() == "a = 2\n" and not (repo / "vizier/kit/gone.py").exists()
-    assert len(git("worktree", "list", cwd=repo).splitlines()) == 1
+    assert git("status", "--porcelain", cwd=repo).replace(" M tests/t.py\n", "") == status_before.replace(" M tests/t.py\n", "")
 
-    body = propose.pr_body(job, result["changes"], "ok", [])
-    assert "- a.py: fixed" in body and "modified vizier/kit/a.py" in body and "Next" not in body
+    # the repo's side: the first issue applies to main, the second waits until the first is merged
+    patch1, patch2 = server.extract_patch(sent[0][1]), server.extract_patch(sent[1][1])
+    assert patch1 == (job / "tool_changes" / "01.patch").read_bytes() and b"notes.txt" not in patch1
+    tree1 = server.apply_patch("origin/main", patch1, cwd=repo)
+    assert git("show", f"{tree1}:vizier/kit/a.py", cwd=repo) == "a = 2\n"
+    assert "gone.py" not in git("ls-tree", "-r", "--name-only", tree1, cwd=repo)
+    assert server.apply_patch("origin/main", patch2, cwd=repo) is None
+    merged = git("commit-tree", tree1, "-p", "origin/main", "-m", "first", cwd=repo).strip()
+    tree2 = server.apply_patch(merged, patch2, cwd=repo)
+    assert git("show", f"{tree2}:tests/t.py", cwd=repo) == "one\ntwo\nthree\nfour\nfive\n"
+
+    # the repo's side refuses anything that is not a patch to the tool files
+    def issue_with(patch):
+        return propose.issue_body("", [], "", [], True, patch)
+
+    with pytest.raises(server.Reject):
+        server.extract_patch("no patch here")
+    with pytest.raises(server.Reject):
+        server.extract_patch(f"{propose.BEGIN}\nnot base64!\n{propose.END}")
+    outside = git("diff", "HEAD", "--", "notes.txt", cwd=repo).encode()
+    assert b"notes.txt" in outside
+    with pytest.raises(server.Reject):
+        server.extract_patch(issue_with(outside))
+    disguised = outside.replace(b"diff --git a/notes.txt b/notes.txt", b"diff --git a/tests/t.py b/tests/t.py")
+    with pytest.raises(server.Reject):  # the header lies about the path; what the patch really changed is what counts
+        server.apply_patch("origin/main", server.extract_patch(issue_with(disguised)), cwd=repo)
+    link = b"diff --git a/tests/l b/tests/l\nnew file mode 120000\n--- /dev/null\n+++ b/tests/l\n@@ -0,0 +1 @@\n+/etc/passwd\n\\ No newline at end of file\n"
+    with pytest.raises(server.Reject):
+        server.apply_patch("origin/main", server.extract_patch(issue_with(link)), cwd=repo)
