@@ -1,0 +1,42 @@
+# Turns "[kit-change]" issues into pull requests against main.
+#
+# `python -m vizier.propose` sends each tool change an in-betweening agent makes as an issue that
+# carries a patch. This workflow applies the patch to a new branch and opens the pull request, so
+# nobody but the owner needs write access and nobody needs a fork. A patch that does not apply yet
+# (it builds on an earlier change that is not merged) is tried again whenever main changes.
+#
+# The patch is only ever applied as text. Nothing from an issue is executed, and the script refuses
+# any patch that touches files outside the kit, the tests and the skill.
+#
+# Needs the repo setting: Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests".
+name: Kit change issues to pull requests
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+# Every run handles all open issues, so runs never need to overlap.
+concurrency:
+  group: kit-change
+  cancel-in-progress: false
+
+jobs:
+  open-pull-requests:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, '[kit-change]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 .github/scripts/kit_change_to_pr.py
+        env:
+          GH_TOKEN: ${{ github.token }}
