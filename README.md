@@ -20,7 +20,7 @@ There is no fixed pipeline. A Claude Code agent does the in-betweening as open-e
 2. **A stroke document per frame** (`frames/*.json`): raster layers reused from the keys plus named strokes with explicit points, widths, z-order and occlusion clips. The agent edits strokes, never pixels.
 3. **A written workflow**, the [`inbetween` skill](.claude/skills/inbetween/SKILL.md): take in the keys, measure, match parts, write a motion plan, draw, then verify by overlay and fix, usually over 3-5 cycles.
 
-The agent may also improve the kit while it works: fix a tool that misled it, or add one it needed. Those changes must stay general, keep the tests passing, and are left uncommitted for review.
+The agent may also improve the kit while it works: fix a tool that misled it, or add one it needed. Those changes must stay general, keep the tests passing, and are sent to you as a pull request against `main`.
 
 ```
 artist keys + instruction
@@ -75,7 +75,7 @@ python -m vizier.run \
 
 This runs headless and takes several minutes (correctness comes before speed for now). Add `--interactive` to open a Claude Code session on the job instead.
 
-Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`. If the agent changed any tool, `summary.md` lists the changes under "Tool changes", and a `vizier.run` job also records them in `run.json` along with whether the tests still pass. Review them with `git diff` and commit the ones you want.
+Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/preview.gif`. If the agent changed any tool, `summary.md` lists the changes under "Tool changes", and a `vizier.run` job also records them in `run.json` along with whether the tests still pass. The agent also proposes each tool change as its own pull request against `main`: `python -m vizier.propose` sends the change to this repo as a `[kit-change]` issue under your GitHub account, and a workflow here turns the issue into a pull request that the repo's owner reviews and merges. That needs the `gh` CLI, logged in; it needs no write access and makes no fork. `--no-pr` on `vizier.run` turns it off. Your checkout is not touched: the changes stay uncommitted there, so discard them before you pull once they are merged.
 
 ## The tools on their own
 

@@ -168,7 +168,15 @@ Anything specific to this one shot stays a throwaway script in `work/`.
 3. **Test it.** Add or update a test in `tests/test_kit.py`, then run `.venv/bin/python -m pytest` from the repo root. It must pass before you rely on the change. If you can't get it to pass, undo your change and work around the problem in `work/`.
 4. **Keep the docs true.** If you add a command or a stroke or style field, update the tables and format notes in this file (`.claude/skills/inbetween/SKILL.md`) and `vizier/kit/frame.schema.json`.
 5. **Re-verify.** After a kit change, re-render and run the verify step again; never assume the frame is unchanged.
-6. **Leave it for review.** Don't commit or push. List every kit, test or skill file you changed in `summary.md` under a "Tool changes" heading: what changed, why, and which test covers it.
+6. **Propose each change on its own, as soon as it is done.** One change is one fix or one addition, together with its test and its doc lines. When its test passes, and before you start another kit change, run this from the repo root:
+   ```bash
+   .venv/bin/python -m vizier.propose <job folder> --title "<what the change does, one line>" --why "<what was wrong or missing, and which test covers it>"
+   ```
+   It sends everything that changed in the kit, the tests and the skill since your last proposal to the Vizier repo, where it becomes its own pull request against `main`, and prints a link. Two changes proposed together become one pull request, so don't batch them. It commits nothing and pushes nothing; never commit or push by hand.
+   - The title and the why are public, and their reader has not seen this job. Describe the tool problem in general terms; keep the artist's instruction, file names and artwork out.
+   - If it prints a reason instead of a link, carry on with the job and leave the change in place; it goes out with your next proposal. Report the reason in `summary.md`. Don't work around it.
+   - If the task says proposals are turned off for this run, skip the command.
+7. **List it in `summary.md`** under a "Tool changes" heading: for each change, what changed, why, which test covers it, and the link the command printed. Tell the artist the changes are still uncommitted in their checkout, and that once a pull request is merged they should discard them before pulling.
 
 You may add a line to [Known pitfalls](#known-pitfalls) when you learn something that would have saved you a cycle. Don't rewrite the ground rules or the steps; if you think one is wrong, say so in `summary.md`.
 
