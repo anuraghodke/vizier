@@ -257,6 +257,39 @@ def normalize_clips(stroke: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- raster layers
 
+def _near_stroke_bodies(cov: np.ndarray, opts: dict) -> np.ndarray:
+    """Pixels that belong to a real stroke or fill: within `reach` px of solid ink
+    (coverage >= `solid`) that forms a body of at least `min_area` px. With
+    `min_width`, solid ink thinner than that many px does not count as a body.
+    Everything else is a faint construction line, a smudge or a speck."""
+    solid = (cov >= float(opts.get("solid", 0.5))).astype(np.uint8)
+    min_width = int(round(float(opts.get("min_width", 0))))
+    if min_width > 1:
+        solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (min_width, min_width)))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(solid, 8)
+    min_area = float(opts.get("min_area", 200))
+    body = np.isin(labels, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= min_area])
+    reach = int(round(float(opts.get("reach", 3)))) + (min_width // 2 if min_width > 1 else 0)
+    if reach > 0:
+        size = 2 * reach + 1
+        body = cv2.dilate(body.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))).astype(bool)
+    return body
+
+
+def _gaps_in_fills(cov: np.ndarray, opts: dict) -> np.ndarray:
+    """Pixels inside a filled area that the artist's fill left thin or bare:
+    streaks and pinholes narrower than `max_width` px, in ink at least `min_body`
+    px thick. The outer `margin` px of the fill keep the artist's own edge."""
+    solid = (cov >= float(opts.get("solid", 0.5))).astype(np.uint8)
+    ellipse = lambda d: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(1, int(round(d))),) * 2)
+    closed = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, ellipse(float(opts.get("max_width", 8)) + 1))
+    body = cv2.morphologyEx(closed, cv2.MORPH_OPEN, ellipse(opts.get("min_body", 30)))
+    margin = int(round(float(opts.get("margin", 2))))
+    if margin > 0:
+        body = cv2.erode(body, ellipse(2 * margin + 1))
+    return body.astype(bool) & (cov < 1.0)
+
+
 def raster_layer(spec: dict, size, source_path: Path):
     """Pixels reused from a key frame.
 
@@ -283,6 +316,19 @@ def raster_layer(spec: dict, size, source_path: Path):
         n, labels, stats, _ = cv2.connectedComponentsWithStats(original.astype(np.uint8), 8)
         small = np.isin(labels, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] < spec["min_component"]])
         alpha[small] = 0
+    if spec.get("drop_faint"):
+        alpha[~_near_stroke_bodies(coverage(arr, bg), spec["drop_faint"])] = 0
+    if spec.get("fill_gaps"):
+        gaps = _gaps_in_fills(coverage(arr, bg), spec["fill_gaps"])
+        if gaps.any():
+            # Each gap pixel takes the color of the nearest solid ink.
+            solid = coverage(arr, bg) >= float(spec["fill_gaps"].get("solid", 0.5))
+            _, nearest = cv2.distanceTransformWithLabels((~solid).astype(np.uint8), cv2.DIST_L2, 3, labelType=cv2.DIST_LABEL_PIXEL)
+            ys, xs = np.nonzero(solid)
+            lookup = np.zeros((nearest.max() + 1, 3), np.float32)
+            lookup[nearest[ys, xs]] = rgb[ys, xs]
+            rgb[gaps] = lookup[nearest[gaps]]
+            alpha[gaps] = 1.0
     if spec.get("only_color"):
         target = np.array(spec["only_color"]["color"], np.float32)
         tol = float(spec["only_color"].get("tol", 60))
@@ -404,12 +450,17 @@ def render_doc(doc: dict, doc_path: Path | None = None, style_override: str | No
     items = [(float(l.get("z", 0)), i, "layer", l) for i, l in enumerate(doc.get("layers", []))]
     items += [(float(s.get("z", 1)), len(items) + i, "stroke", s) for i, s in enumerate(strokes)]
     report = {"layers": 0, "strokes": 0, "empty": [], "removed_ink": np.zeros((height, width), bool)}
+    by_source: dict[str, list[np.ndarray]] = {}
 
     for _, _, kind, item in sorted(items, key=lambda t: (t[0], t[1])):
         if kind == "layer":
-            rgb, alpha, removed = raster_layer(item, (width, height), resolve_path(item["source"], doc_path))
+            source = resolve_path(item["source"], doc_path)
+            rgb, alpha, removed = raster_layer(item, (width, height), source)
             canvas.paint((slice(None), slice(None)), rgb, alpha)
-            report["removed_ink"] |= removed
+            # Ink is removed only if no layer reusing the same key kept it.
+            dropped, kept = by_source.setdefault(str(source), [np.zeros((height, width), bool), np.zeros((height, width), bool)])
+            dropped |= removed
+            kept |= alpha > 0.03
             report["layers"] += 1
             continue
         made = fill_mask(item, style, (width, height)) if item["kind"] == "fill" else line_mask(item, style, (width, height))
@@ -430,6 +481,8 @@ def render_doc(doc: dict, doc_path: Path | None = None, style_override: str | No
             report["empty"].append(item["id"])
         canvas.paint(region.slices, resolve_color(item.get("color"), style), alpha)
         report["strokes"] += 1
+    for dropped, kept in by_source.values():
+        report["removed_ink"] |= dropped & ~kept
     return canvas.to_rgba(), background, report
 
 
