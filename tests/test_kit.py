@@ -390,3 +390,74 @@ def test_layers_splits_a_psd_in_back_to_front_order(tmp_path):
 def test_layers_reports_a_missing_file(tmp_path, capsys):
     assert cli.main(["layers", str(tmp_path / "none.psd")]) == 1
     assert "no such file" in capsys.readouterr().err
+
+
+def test_psd_round_trips_frames_as_real_transparent_layers(tmp_path):
+    from psd_tools import PSDImage
+
+    paths = []
+    for i, color in enumerate([(253, 154, 68, 255), (250, 234, 222, 120)]):
+        im = Image.new("RGBA", (W, H))
+        im.paste(color, (20 + i * 30, 10, 60 + i * 30, 70))
+        paths.append(str(tmp_path / f"f{i}.png"))
+        im.save(paths[-1])
+    Image.new("RGBA", (W, H)).save(tmp_path / "empty.png")
+    paths.append(str(tmp_path / "empty.png"))
+    out = tmp_path / "walk.psd"
+    assert cli.main(["psd", *paths, "--background", "#000286", "--name", "Tiger", "-o", str(out)]) == 0
+    layers = list(PSDImage.open(out))
+    assert [x.name for x in layers] == ["Background", "Tiger 01", "Tiger 02", "Tiger 03"]
+    assert not any(x.has_mask() for x in layers)  # alpha, not a mask
+    assert layers[1].bbox == (20, 10, 60, 70) and layers[2].topil().getpixel((0, 0)) == (250, 234, 222, 120)
+
+
+def test_psd_converts_frames_to_the_matched_profile(tmp_path):
+    from PIL import ImageCms
+    from psd_tools import PSDImage
+    from psd_tools.constants import Resource
+    from psd_tools.psd.image_resources import ImageResource
+
+    Image.new("RGBA", (W, H), (250, 120, 60, 255)).save(tmp_path / "f.png")
+    lab = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+    theirs = PSDImage.new("RGBA", (W, H))
+    theirs.create_pixel_layer(Image.new("RGBA", (4, 4), (1, 2, 3, 255)), name="a")
+    theirs.image_resources[Resource.ICC_PROFILE] = ImageResource(key=Resource.ICC_PROFILE.value, data=lab.tobytes())
+    theirs.save(tmp_path / "theirs.psd")
+    out = tmp_path / "o.psd"
+    assert cli.main(["psd", str(tmp_path / "f.png"), "--match", str(tmp_path / "theirs.psd"), "-o", str(out)]) == 0
+    made = PSDImage.open(out)
+    assert made.image_resources.get_data(Resource.ICC_PROFILE) == lab.tobytes()
+    shown = made[0].topil().convert("RGB").getpixel((5, 5))  # as a color-managed app shows it
+    assert max(abs(a - b) for a, b in zip(shown, (250, 120, 60))) <= 1
+
+
+def test_psd_rejects_frames_of_different_sizes(tmp_path, capsys):
+    Image.new("RGBA", (W, H)).save(tmp_path / "a.png")
+    Image.new("RGBA", (W + 1, H)).save(tmp_path / "b.png")
+    assert cli.main(["psd", str(tmp_path / "a.png"), str(tmp_path / "b.png"), "-o", str(tmp_path / "o.psd")]) == 1
+    assert "first frame" in capsys.readouterr().err
+
+
+def test_brush_is_wide_down_thin_along_the_nib_and_repeatable(tmp_path):
+    def run(marks, name):
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps({"canvas": {"width": W, "height": H}, "marks": marks}))
+        assert cli.main(["brush", str(path), "-o", str(tmp_path / f"{name}.png")]) == 0
+        return imgio.load_rgba(tmp_path / f"{name}.png")
+
+    down = run([{"stroke": [[100, 20], [100, 100]], "width": 40, "color": [253, 154, 68], "seed": 3}], "down")
+    along = run([{"stroke": [[40, 70], [160, 34]], "width": 40, "color": "#fd9a44", "seed": 3}], "along")
+    assert 34 <= (down[60, :, 3] > 60).sum() <= 46
+    assert (along[:, 100, 3] > 60).sum() < 14
+    again = run([{"stroke": [[100, 20], [100, 100]], "width": 40, "color": [253, 154, 68], "seed": 3}], "again")
+    assert (down == again).all()
+    cut = run([{"stroke": [[100, 20], [100, 100]], "width": 40, "color": [0, 2, 134], "solid": True},
+               {"cut": [[60, 50], [140, 50], [140, 110], [60, 110]], "smooth": False}], "cut")
+    assert cut[80, 100, 3] == 0 and tuple(cut[35, 100, :3]) == (0, 2, 134)
+
+
+def test_brush_names_the_bad_mark(tmp_path, capsys):
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps({"canvas": {"width": W, "height": H}, "marks": [{"stroke": [[0, 0], [9, 9]], "width": 5, "colour": 1}]}))
+    assert cli.main(["brush", str(path)]) == 1
+    assert "mark 0" in capsys.readouterr().err

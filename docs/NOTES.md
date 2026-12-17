@@ -105,3 +105,20 @@ Made with Anura on 16 Dec 2026, outside `vizier.run`. They cover what strokes al
 - The rig redraws the car. Carrying the artist's own strokes on the rig is untested.
 - `fixtures/car_shot` has no `job.json`, so `make eval` skips it. The driver in drawings 6 to 8 is not animated.
 - The monkey PSD (42 MB) is not in the repo, so that shot can't be rebuilt from a clean clone.
+
+## A third hand-run shot: tiger walk
+
+Made with Anura on 16 and 17 Dec 2026, outside `vizier.run`: three quick drawings of a tiger walking at the camera, turned into a 48-drawing loop with a roar.
+
+- **Shot** (`reference/tiger_walk/`). A paw and shoulder rig seen by a floor-level camera, her best face reused on every frame, and the body repainted with a flat brush like hers.
+- **Added to the kit, with tests:** `vizier-kit brush` (flat chisel strokes) and `vizier-kit psd` (frames to a layered PSD for Procreate). The shot uses both. SciPy is now a main dependency, because the brush needs it.
+- **Added to `docs/SHOT_METHODS.md`:** walking in depth, keeping a face consistent, painted brushwork.
+
+**Checked:** the scripts in the repo reproduce all 48 approved frames exactly.
+
+**Not yet done**
+
+- No job agent has used the brush or the walk method.
+- Every brush stroke on the tiger was placed by hand. Nothing copies an artist's strokes automatically.
+- The PSD export was read back by two programs but has not been confirmed in Procreate itself.
+- The tiger PSD and renders are not in the repo, so the shot can't be rebuilt from a clean clone.
