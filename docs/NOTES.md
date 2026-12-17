@@ -86,3 +86,22 @@ Asked for by Anura on 29 Nov 2026.
 - Two jobs running at once could edit the kit at the same time. Nothing guards against that.
 
 **No frontend** (Anura, 29 Nov 2026): the `inbetween` skill is the interface, so no web UI or API will be built. The old `frontend/` was already removed in the teardown and nothing replaces it; M4 in `HANDOFF.md` is updated to say so.
+
+## Two hand-run shots: 3D rig and layered art
+
+Made with Anura on 16 Dec 2026, outside `vizier.run`. They cover what strokes alone handle badly: an object turning in depth, and foliage reacting to a character.
+
+- **Car** (`reference/car_shot/`, drawings and cut in `fixtures/car_shot/`). One 3D car and camera fitted to points marked by hand in four drawings, then driven, drifted and redrawn in her style. The engine rev bends her own drawings.
+- **Monkey and palm** (`reference/monkey_palm/`). Her layered PSD, each part on its own spring. Two versions: monkey cleaned up, and her original poses held.
+- **Added to the kit:** `vizier-kit layers`, with tests. It splits the monkey PSD into the same 63 layers the shot was made from.
+- **Added to the workflow:** a short "Choosing a method" section in the skill, and `docs/SHOT_METHODS.md`.
+
+**Checked:** the scripts in the repo reproduce the approved frames exactly: 52 for the car, 125 for each monkey version.
+
+**Not yet done**
+
+- No job agent has used either method. The evidence is two shots, both by hand.
+- The car's points were marked by eye. Finding them automatically is the main missing piece of a general rig.
+- The rig redraws the car. Carrying the artist's own strokes on the rig is untested.
+- `fixtures/car_shot` has no `job.json`, so `make eval` skips it. The driver in drawings 6 to 8 is not animated.
+- The monkey PSD (42 MB) is not in the repo, so that shot can't be rebuilt from a clean clone.
