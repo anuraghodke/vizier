@@ -69,6 +69,26 @@
         "opacity": {"type": "number", "minimum": 0, "maximum": 1},
         "min_component": {"type": "integer", "minimum": 0,
                           "description": "Drop ink specks smaller than this many pixels."},
+        "drop_faint": {
+          "type": "object", "additionalProperties": false,
+          "description": "Keep only ink that belongs to a real stroke or fill; drop faint construction lines, smudges and specks.",
+          "properties": {
+            "solid": {"type": "number", "minimum": 0, "maximum": 1, "description": "Coverage that counts as solid ink (default 0.5)."},
+            "min_area": {"type": "number", "minimum": 0, "description": "Smallest patch of solid ink that counts as a stroke body, in px (default 200)."},
+            "reach": {"type": "number", "minimum": 0, "description": "Keep ink within this many px of a stroke body, so soft edges survive (default 3)."},
+            "min_width": {"type": "number", "minimum": 0, "description": "Solid ink thinner than this many px is not a stroke body (default 0: any width)."}
+          }
+        },
+        "fill_gaps": {
+          "type": "object", "additionalProperties": false,
+          "description": "Make filled areas solid: close the streaks and pinholes a scratchy fill left inside them, in the nearest ink color.",
+          "properties": {
+            "max_width": {"type": "number", "minimum": 0, "description": "Widest gap to close, in px (default 8)."},
+            "min_body": {"type": "number", "minimum": 1, "description": "Only ink at least this many px thick counts as a filled area, so lines are left alone (default 30)."},
+            "margin": {"type": "number", "minimum": 0, "description": "Leave this many px at the fill's edge untouched (default 2)."},
+            "solid": {"type": "number", "minimum": 0, "maximum": 1, "description": "Coverage that counts as solid ink (default 0.5)."}
+          }
+        },
         "only_color": {
           "type": "object", "required": ["color"], "additionalProperties": false,
           "properties": {"color": {"$ref": "#/$defs/rgb"}, "tol": {"type": "number"}}
