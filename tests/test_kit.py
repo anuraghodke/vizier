@@ -261,7 +261,7 @@ def test_runner_reports_tool_changes():
     before = {"vizier/kit/a.py": "1", "tests/t.py": "1", "vizier/kit/gone.py": "1"}
     after = {"vizier/kit/a.py": "2", "tests/t.py": "1", "vizier/kit/new.py": "1"}
     assert run.tool_changes(before, after) == ["added vizier/kit/new.py", "modified vizier/kit/a.py", "removed vizier/kit/gone.py"]
-    assert "vizier/kit/render.py" in run.tool_snapshot() and ".claude/skills/inbetween/SKILL.md" in run.tool_snapshot()
+    assert "vizier/kit/render.py" in run.tool_snapshot() and ".claude/skills/vizier/SKILL.md" in run.tool_snapshot()
 
 
 def test_propose_sends_each_tool_change_as_its_own_patch(tmp_path, monkeypatch):

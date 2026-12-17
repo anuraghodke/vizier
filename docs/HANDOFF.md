@@ -282,7 +282,7 @@ Build these one at a time. Each ends with a short demo note for Anura in `docs/N
 
 **M4: Artist loop**
 - Interactive questions (AskUserQuestion when run interactively; `questions.md` plus resume when headless).
-- No web UI or API. Decided by Anura on 29 Nov 2026: the `inbetween` Claude skill (and `vizier.run` in a terminal) is the interface. Reviewing frames and answering the agent's questions happen in the Claude Code session and the job folder.
+- No web UI or API. Decided by Anura on 29 Nov 2026: the `vizier` Claude skill (and `vizier.run` in a terminal) is the interface. Reviewing frames and answering the agent's questions happen in the Claude Code session and the job folder.
 - Let the artist nudge stroke points and re-render.
 
 **Not in scope until Anura says otherwise:** speed and cost work, RIFE or optical-flow tuning, shaded or colored-fill art beyond flat fills, deployment, Docker.

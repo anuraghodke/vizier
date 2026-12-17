@@ -69,23 +69,23 @@ Where to look (these folders are git-ignored; they are on Anura's machine):
 
 Asked for by Anura on 29 Nov 2026.
 
-- **The workflow is now the `inbetween` skill** (`.claude/skills/inbetween/SKILL.md`). In a Claude Code session in the repo, `/inbetween <key frames> "<instruction>"` creates a job folder (through `python -m vizier.run --prepare`) and does the job in that session. `vizier.run` still starts an agent from the terminal and puts the same skill text in its prompt, so there is one source for both. The root `CLAUDE.md` is now a pointer plus developer notes.
+- **The workflow is now the `vizier` skill** (called `inbetween` until 17 Dec 2026) (`.claude/skills/vizier/SKILL.md`). In a Claude Code session in the repo, `/vizier <key frames> "<instruction>"` creates a job folder (through `python -m vizier.run --prepare`) and does the job in that session. `vizier.run` still starts an agent from the terminal and puts the same skill text in its prompt, so there is one source for both. The root `CLAUDE.md` is now a pointer plus developer notes.
 - **The agent may improve the kit while it works** (the skill's "Improving the tools"): edit `vizier/kit/`, `tests/` and the skill. The rules: keep changes general, don't change how existing frames render, add a test and keep the tests passing, keep the docs true, re-verify the frame, leave the changes uncommitted and list them in `summary.md`. It may add to "Known pitfalls" but not rewrite the ground rules or steps.
 - **`vizier.run` records tool changes**: `run.json` lists every kit, test and skill file that changed during the run and whether the tests pass afterwards. A failing test marks the job incomplete.
 
 **Checked**
 
-- `claude -p "/inbetween ..."` loads the skill with the repo path filled in.
+- `claude -p "/vizier ..."` loads the skill with the repo path filled in.
 - A headless agent started in a job folder can write files under the repo.
 - A full run of `yawning_cat_inbetween` through the updated runner: completed, 4 fix cycles, 7.1 min, 50 turns (`jobs/eval-20261129-184012-yawning_cat_inbetween/`).
 
 **Not yet seen**
 
-- That run changed no tools, so no run has yet exercised the improve-the-kit path, and no full job has been run through `/inbetween` itself.
+- That run changed no tools, so no run has yet exercised the improve-the-kit path, and no full job has been run through `/vizier` itself.
 - The agent did suggest a pitfall (a dark seam when a new fill sits under a reused line on opaque art) without adding it; it is now in the skill.
 - Two jobs running at once could edit the kit at the same time. Nothing guards against that.
 
-**No frontend** (Anura, 29 Nov 2026): the `inbetween` skill is the interface, so no web UI or API will be built. The old `frontend/` was already removed in the teardown and nothing replaces it; M4 in `HANDOFF.md` is updated to say so.
+**No frontend** (Anura, 29 Nov 2026): the `vizier` skill is the interface, so no web UI or API will be built. The old `frontend/` was already removed in the teardown and nothing replaces it; M4 in `HANDOFF.md` is updated to say so.
 
 ## Two hand-run shots: 3D rig and layered art
 
