@@ -92,7 +92,7 @@ Asked for by Anura on 29 Nov 2026.
 Made with Anura on 16 Dec 2026, outside `vizier.run`. They cover what strokes alone handle badly: an object turning in depth, and foliage reacting to a character.
 
 - **Car** (`reference/car_shot/`, drawings and cut in `fixtures/car_shot/`). One 3D car and camera fitted to points marked by hand in four drawings, then driven, drifted and redrawn in her style. The engine rev bends her own drawings.
-- **Monkey and palm** (`reference/monkey_palm/`). Her layered PSD, each part on its own spring. Two versions: monkey cleaned up, and her original poses held.
+- **Monkey and palm** (`reference/monkey_palm/`). Her layered PSD, each part on its own spring. The final cut holds her original monkey drawings on snappy timing. A redrawn, smoother monkey is kept as an option.
 - **Added to the kit:** `vizier-kit layers`, with tests. It splits the monkey PSD into the same 63 layers the shot was made from.
 - **Added to the workflow:** a short "Choosing a method" section in the skill, and `docs/SHOT_METHODS.md`.
 

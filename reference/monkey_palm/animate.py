@@ -1,8 +1,8 @@
 """Monkey through the trees: every layer of the artist's PSD is bent by springs, the monkey is redrawn or held.
 
     vizier-kit layers <art.psd> -o layers
-    python animate.py --layers layers --monkey smooth     # the cleaned-up monkey, redrawn on a jointed body
-    python animate.py --layers layers --monkey original   # the artist's own monkey drawings, held
+    python animate.py --layers layers                   # the final cut: the artist's own monkey drawings, held
+    python animate.py --layers layers --monkey smooth   # alternative: redrawn on a jointed body
 
 Retime with NEW (smooth) or SHOTS (original). KICKS is the rustle, HIT and the weights set how hard he lands.
 All coordinates belong to this one drawing.
@@ -16,7 +16,7 @@ import rig_monkey
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--layers", default="layers", help="folder written by vizier-kit layers")
-ap.add_argument("--monkey", choices=["smooth", "original"], default="smooth")
+ap.add_argument("--monkey", choices=["smooth", "original"], default="original")
 ap.add_argument("--out", help="default: build/<monkey>")
 ARGS = ap.parse_args()
 SMOOTH = ARGS.monkey == "smooth"
