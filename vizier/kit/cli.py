@@ -40,6 +40,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", help="default: work/ingest_<name>.json")
     p.add_argument("--style-out", help="also write a first-guess style.json here")
 
+    p = sub.add_parser("layers", help="split a layered PSD into one full-canvas PNG per layer, plus an index and a contact sheet")
+    p.add_argument("psd")
+    p.add_argument("-o", "--out", help="output folder (default: work/layers_<name>)")
+
     p = sub.add_parser("view", help="gridded zoom with absolute coordinate labels")
     p.add_argument("png")
     _add_view_args(p)
@@ -111,6 +115,9 @@ def run(args) -> str:
     if cmd == "ingest":
         from .ingest import ingest
         return ingest(args.png, args.out or _default_out("ingest", args.png, ext=".json"), args.style_out)
+    if cmd == "layers":
+        from .layers import split_layers
+        return split_layers(args.psd, args.out or _default_out("layers", args.psd, ext=""))
     if cmd == "view":
         from .views import view
         return view(args.png, args.out or _default_out("view", args.png, crop=args.crop), args.crop, args.scale, args.grid)

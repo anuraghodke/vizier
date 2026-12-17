@@ -37,6 +37,15 @@ The Vizier repo root is `${CLAUDE_SKILL_DIR}/../../..`. The animation references
 7. **Don't guess silently.** Ambiguity goes to the artist (interactive) or into `questions.md` (headless), with the choice you made.
 8. **The keys are the artist's.** `input/` is read-only. Never modify or re-render a key.
 
+## Choosing a method
+
+Strokes are the default. Some motion needs more: pick per part, and say which method and why in `plan.md`. Read `docs/SHOT_METHODS.md` before using either of these.
+
+- **The pose barely changes** (idle, sway, rustle, a branch taking weight), especially in layered art: bend the artist's own layer with springs, part by part. This is the one exception to rule 1. It moves one drawing and never blends two, so rules 2 and 5 still hold.
+- **A rigid object turns more than about 30 degrees, or moves in depth** (a car, a box): fit a simple 3D model to points marked in the keys, move that, and redraw the object over it in the artist's style.
+
+If the keys come as a layered PSD, start with `vizier-kit layers`. If parts overlap and you only have flat frames, ask whether a layered file exists.
+
 ## Job folder
 
 ```
@@ -101,6 +110,7 @@ Every command writes a file and prints its path plus a summary. Default outputs 
 | Command | Use |
 |---|---|
 | `ingest <png> [--style-out style.json]` | Background, ink colors, stroke width, fills, stray marks. Writes a first-guess style. |
+| `layers <art.psd> [-o folder]` | Split a layered PSD into one full-canvas PNG per layer, with `index.json` and a contact sheet. Reports hidden layers and anything it can't reproduce (blend modes, masks). |
 | `view <png> [--crop x0 y0 x1 y1] [--scale s] [--grid n]` | Gridded zoom. Labels are absolute source pixels whatever the crop. |
 | `overlay <base> <candidate> [--crop ...] [--on white\|original]` | Base in red, candidate in blue, overlap dark. Prints how much ink has no counterpart within 6px. **The main alignment check.** |
 | `onion <a> <b> [<c> ...] [--crop ...]` | 2-5 frames tinted differently in one view, earliest first. |
@@ -193,6 +203,7 @@ Never edit the keys in `input/`, anything in `fixtures/` or `reference/`, or ano
 - **Edges too clean.** A dry or chalky brush has a ragged edge. Compare edges with the key at 2-4x zoom and set `edge_rough` to match; don't try to fake it with heavy grain, which turns the ink salt-and-pepper.
 - **Stray non-ink pixels in the inputs** (smudges, specks). `ingest` lists them; drop them with `min_component`, `drop_faint` (also takes faint sketch lines that touch nothing solid) or an erase.
 - **Over-strict cleanup cuts real lines.** Always open the removed-ink view.
+- **Rough keys misread as the wrong view.** Say whether each key shows the front or the rear, and which side, with the evidence, before planning a turn.
 - **Ambiguous anatomy in rough sketches.** Record it or ask; don't guess silently.
 
 ## Animation rules of thumb
