@@ -7,6 +7,7 @@ Vizier draws the in-between frames of hand-drawn 2D animation. An artist gives t
 Vizier is built for **classic cel animation**, the eccentric, boundary-pushing kind exemplified by Richard Williams' *The Thief and the Cobbler*.
 
 - **Objects move, they don't fade.** An in-between is never a crossfade or a pixel warp of two drawings. Every line is a decision about where that part is at that moment.
+- **Bending one drawing is allowed.** A frond can sway by moving the artist's own layer, part by part. That is different from blending two drawings.
 - **Each part has its own motion.** A head rotates about the neck, ears swing around the skull, a tail lags behind the body and may pass behind it.
 - **The artist's pixels are respected.** Parts that don't move are reused exactly from the nearest key, so nothing jitters and the line texture stays theirs.
 
@@ -81,6 +82,7 @@ Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/p
 
 ```bash
 vizier-kit ingest key.png --style-out style.json   # background, ink colors, stroke width, stray marks
+vizier-kit layers art.psd -o work/layers            # layered PSD -> one PNG per layer, index, contact sheet
 vizier-kit view key.png --crop 700 100 1500 800    # gridded zoom, labels in absolute pixels
 vizier-kit overlay key.png out/frame.png           # base red, candidate blue, overlap dark
 vizier-kit onion a.png mid.png b.png               # three frames in three tints
@@ -111,9 +113,9 @@ vizier/run.py  job runner
 vizier/eval.py fixture evaluation
 .claude/skills/inbetween/  the in-betweening workflow the agent follows (also `/inbetween`)
 CLAUDE.md      project notes for anyone working in the repo
-docs/          animation references, the v2 plan (HANDOFF.md), milestone notes (NOTES.md)
+docs/          animation references, shot methods (SHOT_METHODS.md), the v2 plan (HANDOFF.md), milestone notes (NOTES.md)
 fixtures/      evaluation artwork and baselines
-reference/     scripts from the original hand-run session (for technique; they don't run as-is)
+reference/     scripts from hand-run sessions, for technique. car_shot/ and monkey_palm/ run; the older ones don't as-is
 tests/         tool tests
 ```
 

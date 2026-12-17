@@ -357,3 +357,36 @@ def test_propose_sends_each_tool_change_as_its_own_patch(tmp_path, monkeypatch):
     link = b"diff --git a/tests/l b/tests/l\nnew file mode 120000\n--- /dev/null\n+++ b/tests/l\n@@ -0,0 +1 @@\n+/etc/passwd\n\\ No newline at end of file\n"
     with pytest.raises(server.Reject):
         server.apply_patch("origin/main", server.extract_patch(issue_with(link)), cwd=repo)
+
+
+def test_layers_splits_a_psd_in_back_to_front_order(tmp_path):
+    from psd_tools import PSDImage
+
+    psd = PSDImage.new("RGBA", (W, H))
+    red = Image.new("RGBA", (40, 20), (200, 0, 0, 255))
+    blue = Image.new("RGBA", (30, 30), (0, 0, 200, 255))
+    psd.create_pixel_layer(red, name="Layer 1", top=50, left=10)
+    group = psd.create_group(name="palm")
+    inner = psd.create_pixel_layer(blue, name="Layer 1", top=-10, left=W - 20)  # hangs off the canvas
+    group.append(inner)
+    group.opacity = 128
+    inner.visible = False
+    path = tmp_path / "art.psd"
+    psd.save(path)
+
+    out = tmp_path / "layers"
+    assert cli.main(["layers", str(path), "-o", str(out)]) == 0
+    index = json.loads((out / "index.json").read_text())
+    assert index["canvas"] == {"width": W, "height": H}
+    back, front = index["layers"]
+    assert (back["id"], back["group"], back["visible"], back["bbox"]) == ("0", "", True, [10, 50, 50, 70])
+    assert (front["id"], front["group"], front["visible"], front["bbox"]) == ("1_0", "palm", False, [W - 20, 0, W, 20])
+    a, b = imgio.load_rgba(out / "0.png"), imgio.load_rgba(out / "1_0.png")
+    assert a.shape == (H, W, 4) and tuple(a[60, 30]) == (200, 0, 0, 255) and a[60, 60, 3] == 0
+    assert tuple(b[5, W - 5, :3]) == (0, 0, 200) and abs(int(b[5, W - 5, 3]) - 128) <= 1  # the group's opacity is applied
+    assert (out / "sheet.png").exists()
+
+
+def test_layers_reports_a_missing_file(tmp_path, capsys):
+    assert cli.main(["layers", str(tmp_path / "none.psd")]) == 1
+    assert "no such file" in capsys.readouterr().err
