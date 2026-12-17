@@ -137,6 +137,60 @@ def test_raster_layer_reuses_pixels_exactly_and_erases(key_png):
     assert report["removed_ink"].sum() == 48 * 6
 
 
+def test_raster_drop_faint_keeps_stroke_bodies_and_their_soft_edges(tmp_path):
+    arr = np.zeros((H, W, 4), np.uint8)
+    arr[..., :3] = (88, 141, 243)
+    arr[40:52, 20:180, 3] = 255   # a solid stroke
+    arr[38:40, 20:180, 3] = 60    # its soft edge
+    arr[80:83, 20:180, 3] = 50    # a faint construction line
+    arr[100:103, 30:33, 3] = 255  # a speck
+    arr[10:12, 20:180, 3] = 255   # a solid hairline
+    arr[arr[..., 3] == 0] = 0
+    path = tmp_path / "rough.png"
+    Image.fromarray(arr, "RGBA").save(path)
+
+    layer = {"type": "raster", "source": str(path), "drop_faint": {"min_area": 100}}
+    rgba, _, report = render(frame([], layers=[layer]))
+    assert np.array_equal(rgba[38:52], arr[38:52])   # stroke and soft edge, pixel for pixel
+    assert np.array_equal(rgba[10:12], arr[10:12])   # hairline kept by default
+    assert rgba[80:83, :, 3].max() == 0 and rgba[100:103, :, 3].max() == 0
+    assert report["removed_ink"].sum() == 3 * 160 + 9
+
+    layer["drop_faint"]["min_width"] = 5
+    rgba, _, _ = render(frame([], layers=[layer]))
+    assert rgba[10:12, :, 3].max() == 0              # hairline dropped
+    assert np.array_equal(rgba[38:52], arr[38:52])
+
+    plain, _, _ = render(frame([], layers=[{"type": "raster", "source": str(path)}]))
+    assert np.array_equal(plain, arr)                # without the option nothing changes
+
+
+def test_removed_ink_ignores_ink_another_layer_of_the_same_key_kept(key_png):
+    split = [{"type": "raster", "source": str(key_png), "erase": [[140, 0, 170, 58]]},
+             {"type": "raster", "source": str(key_png), "keep": [[140, 0, 170, 40]]}]
+    rgba, _, report = render(frame([], layers=split))
+    assert rgba[10:40, 150:156, 3].min() == 255      # upper tail comes from the second layer
+    assert report["removed_ink"].sum() == 18 * 6     # only the lower tail is really gone
+
+
+def test_raster_fill_gaps_closes_streaks_inside_fills_only(tmp_path):
+    arr = np.zeros((H, W, 4), np.uint8)
+    arr[20:100, 20:100] = (88, 141, 243, 255)   # a filled area
+    arr[58:61, 30:90, 3] = 40                   # a thin streak in it
+    arr[30:34, 40:44, 3] = 0                    # a pinhole
+    arr[40:48, 120:190] = (88, 141, 243, 255)   # a line
+    arr[43:45, 130:180, 3] = 90                 # grain inside the line
+    path = tmp_path / "scratchy.png"
+    Image.fromarray(arr, "RGBA").save(path)
+
+    layer = {"type": "raster", "source": str(path), "fill_gaps": {"max_width": 6, "min_body": 30}}
+    rgba, _, report = render(frame([], layers=[layer]))
+    assert (rgba[20:100, 20:100] == (88, 141, 243, 255)).all()    # fill is solid, in the ink color
+    assert np.array_equal(rgba[:, 110:], arr[:, 110:])            # the line keeps its grain
+    assert rgba[:, :20, 3].max() == 0 and rgba[100:, :, 3].max() == 0   # nothing grew outside the fill
+    assert report["removed_ink"].sum() == 0
+
+
 def test_raster_recolor(key_png):
     layer = {"type": "raster", "source": str(key_png), "recolor": [209, 72, 40]}
     rgba, _, _ = render(frame([], layers=[layer]))
