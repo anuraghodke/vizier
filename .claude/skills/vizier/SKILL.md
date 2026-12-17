@@ -1,5 +1,5 @@
 ---
-name: inbetween
+name: vizier
 description: Draw the in-between frames between an artist's key frames the way an animator would (arcs, spacing, overlapping action, occlusion), or clean up or restyle animation frames, as editable strokes in the artist's style. Use when asked to in-between, inbetween, tween, clean up, ink or restyle hand-drawn animation frames.
 argument-hint: <key frames in playback order> "<what you want>" [number of in-betweens]
 ---
@@ -180,7 +180,7 @@ Anything specific to this one shot stays a throwaway script in `work/`.
 1. **Keep it general.** No coordinates, colors or file names from this job in the kit.
 2. **Don't change what existing frames mean.** Add options that default to the old behavior. A frame from an earlier job must still render the same.
 3. **Test it.** Add or update a test in `tests/test_kit.py`, then run `.venv/bin/python -m pytest` from the repo root. It must pass before you rely on the change. If you can't get it to pass, undo your change and work around the problem in `work/`.
-4. **Keep the docs true.** If you add a command or a stroke or style field, update the tables and format notes in this file (`.claude/skills/inbetween/SKILL.md`) and `vizier/kit/frame.schema.json`.
+4. **Keep the docs true.** If you add a command or a stroke or style field, update the tables and format notes in this file (`.claude/skills/vizier/SKILL.md`) and `vizier/kit/frame.schema.json`.
 5. **Re-verify.** After a kit change, re-render and run the verify step again; never assume the frame is unchanged.
 6. **Propose each change on its own, as soon as it is done.** One change is one fix or one addition, together with its test and its doc lines. When its test passes, and before you start another kit change, run this from the repo root:
    ```bash

@@ -4,8 +4,8 @@
 
 Creates jobs/<job_id>/, copies the keys in, writes the task prompt, starts the
 agent (headless by default) with Bash, Read, Write and Edit, and checks what it
-delivered. The agent follows the `inbetween` skill (.claude/skills/inbetween/),
-the same workflow `/inbetween` loads in a Claude Code session; the runner puts
+delivered. The agent follows the `vizier` skill (.claude/skills/vizier/),
+the same workflow `/vizier` loads in a Claude Code session; the runner puts
 its text in the prompt so nothing depends on skill discovery.
 
 The agent may improve the kit while it works. The runner records which kit,
@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO / ".claude" / "skills" / "inbetween"
+SKILL_DIR = REPO / ".claude" / "skills" / "vizier"
 SKILL = SKILL_DIR / "SKILL.md"
 # What the agent is allowed to improve while it works; changes here are recorded per run.
 TOOL_PATHS = ("vizier", "tests", ".claude/skills")
@@ -100,7 +100,7 @@ Rules for this run:
 
 Follow this workflow exactly.
 
-=== WORKFLOW (the `inbetween` skill, {SKILL}) ===
+=== WORKFLOW (the `vizier` skill, {SKILL}) ===
 
 {workflow_text()}"""
 
