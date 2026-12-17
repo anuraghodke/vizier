@@ -44,6 +44,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("psd")
     p.add_argument("-o", "--out", help="output folder (default: work/layers_<name>)")
 
+    p = sub.add_parser("psd", help="write frames as a layered PSD, one layer per frame, for Procreate or Photoshop")
+    p.add_argument("frames", nargs="+", help="transparent PNGs in playing order")
+    p.add_argument("--background", type=imgio.parse_color, help="r,g,b or #rrggbb: flat color on its own bottom layer")
+    p.add_argument("--match", help="the artist's own PSD: copy its color profile and convert the frames to it")
+    p.add_argument("--name", default="Frame", help="layer name, numbered: 'Tiger' gives Tiger 01, Tiger 02, ...")
+    p.add_argument("-o", "--out", default="out/frames.psd")
+
+    p = sub.add_parser("brush", help="paint flat chisel-brush strokes from a JSON list of marks")
+    p.add_argument("marks")
+    p.add_argument("-o", "--out", help="default: work/brush_<name>.png")
+
     p = sub.add_parser("view", help="gridded zoom with absolute coordinate labels")
     p.add_argument("png")
     _add_view_args(p)
@@ -118,6 +129,12 @@ def run(args) -> str:
     if cmd == "layers":
         from .layers import split_layers
         return split_layers(args.psd, args.out or _default_out("layers", args.psd, ext=""))
+    if cmd == "psd":
+        from .psd import write_psd
+        return write_psd(args.frames, args.out, args.background, args.match, args.name)
+    if cmd == "brush":
+        from .brush import paint_file
+        return paint_file(args.marks, args.out or _default_out("brush", args.marks))
     if cmd == "view":
         from .views import view
         return view(args.png, args.out or _default_out("view", args.png, crop=args.crop), args.crop, args.scale, args.grid)

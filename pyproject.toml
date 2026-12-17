@@ -16,13 +16,14 @@ dependencies = [
     "opencv-python-headless>=4.9",
     "scikit-image>=0.22",
     "jsonschema>=4.20",
+    "scipy>=1.11",
     "psd-tools>=1.10",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# for the shot scripts in reference/car_shot and reference/monkey_palm
-shots = ["scipy>=1.11"]
+# kept so older instructions still work; scipy is now a main dependency
+shots = []
 
 [project.scripts]
 vizier-kit = "vizier.kit.cli:main"

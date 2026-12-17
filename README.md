@@ -83,6 +83,8 @@ Either way, results land in `jobs/<job_id>/`; start with `summary.md` and `out/p
 ```bash
 vizier-kit ingest key.png --style-out style.json   # background, ink colors, stroke width, stray marks
 vizier-kit layers art.psd -o work/layers            # layered PSD -> one PNG per layer, index, contact sheet
+vizier-kit psd out/*.png --match art.psd -o out/walk.psd   # frames -> layered PSD for Procreate
+vizier-kit brush marks.json -o work/paint.png      # flat chisel-brush strokes
 vizier-kit view key.png --crop 700 100 1500 800    # gridded zoom, labels in absolute pixels
 vizier-kit overlay key.png out/frame.png           # base red, candidate blue, overlap dark
 vizier-kit onion a.png mid.png b.png               # three frames in three tints
@@ -115,7 +117,7 @@ vizier/eval.py fixture evaluation
 CLAUDE.md      project notes for anyone working in the repo
 docs/          animation references, shot methods (SHOT_METHODS.md), the v2 plan (HANDOFF.md), milestone notes (NOTES.md)
 fixtures/      evaluation artwork and baselines
-reference/     scripts from hand-run sessions, for technique. car_shot/ and monkey_palm/ run; the older ones don't as-is
+reference/     scripts from hand-run sessions, for technique. car_shot/, monkey_palm/ and tiger_walk/ run; the older ones don't as-is
 tests/         tool tests
 ```
 

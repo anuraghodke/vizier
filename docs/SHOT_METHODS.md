@@ -1,8 +1,6 @@
 # Shot methods
 
-How to move things that strokes placed by hand don't handle well: turns in depth, layered art, big foliage, vehicles, smoke. Learned on the car and monkey shots (December 2026). Everything here is general; the scripts for those two shots are in `reference/` for people to read, and are off limits during a job like the rest of that folder.
-
-The code needs SciPy: `uv pip install -e ".[shots]"`.
+How to move things that strokes placed by hand don't handle well: turns in depth, layered art, big foliage, vehicles, smoke. Learned on the car, monkey and tiger shots (December 2026). Everything here is general; the scripts for those shots are in `reference/` for people to read, and are off limits during a job like the rest of that folder.
 
 ## Choose by how much the pose changes
 
@@ -10,6 +8,7 @@ The code needs SciPy: `uv pip install -e ".[shots]"`.
 |---|---|
 | Nothing but position (the drawing slides across the screen) | Move the key's own pixels |
 | The pose barely changes (idle, rumble, sway, rustle) | [Bend the artist's own layer](#bend-the-artists-own-layer) |
+| A character walks toward or away from the viewer | [Walk in depth](#walk-in-depth) |
 | A soft or jointed body changes pose | Strokes (the normal workflow), or a [jointed body](#jointed-body) |
 | A rigid object turns, or moves toward or away from the viewer | [3D rig](#3d-rig-for-a-rigid-object) |
 | Smoke, fire, dust | [Its own layer](#smoke-and-fire) |
@@ -47,6 +46,32 @@ Mark the joints in each key. Between keys, turn and lengthen each bone instead o
 
 If the artist's own poses read better than the smooth version, hold them instead and let the surroundings do the moving. Both are valid, so offer the choice.
 
+## Walk in depth
+
+For a character walking at the camera, where the perspective on the steps is the point.
+
+- **Fit the camera from the planted feet.** Screen width gives each foot's distance, and the ground line gives the camera's height. If the planted feet agree, the drawings' perspective is sound, so keep it.
+- **Give each foot a distance and a lift over the cycle**, the other foot half a cycle later. When the camera travels with the character, a planted foot slides away at a steady rate, then lifts and swings in close.
+- **Switch weight in the shoulders.** The loaded shoulder rises and pushes out while the other sinks. Keep the bottom of the chest over the feet: if it moves most, the body swings like a pendulum and reads as swaying.
+- **Move the body in depth too.** If only the feet change size, they look like they are inflating. Let head and body grow about 10% as a foot reaches and lands, then shrink more slowly as the camera catches up. Much more reads as pulsing.
+- **Let the head trail** the shoulders slightly and move less than they do.
+- **For a slower walk, draw more in-betweens** instead of holding frames longer.
+
+## Keeping a face consistent
+
+- **Reuse the artist's best face on every frame**, turned a little over a rounded form. Don't mirror it when the body mirrors: ears and light would swap sides every half cycle.
+- **Change expression in stages.** From a closed to an open mouth, use at least two faces between: lips parting on the calm head, then the open muzzle inside the calm head's ears and forehead. Then not everything changes at once.
+- **Match paint thickness, not only color.** Two drawings can use the same paint at different opacity, and the thinner one takes on the background's tint. Compare alpha over the same areas of both faces and match it.
+- **Restyle every face together**, transitions included, or the jump only moves to another frame.
+
+## Painted brushwork
+
+If the artist works with a flat marker or dry brush, use `vizier-kit brush`, or `vizier.kit.brush.ChiselCanvas` from a script. Paint the fill first, then their line strokes over it, and cut each nearer part out of what is behind it.
+
+- Put solid paint on large areas. See-through fill turns muddy over a dark background.
+- Leave a few slivers of background between strokes, and check that gaps don't read as teeth or windows.
+- A stroke running along the nib nearly disappears. Flip its `tilt`.
+
 ## Smoke and fire
 
 Draw separate puffs or flames that grow and drift, on their own layer, never as part of the object. Smoke in front of the action should stay slightly see-through, and can hide a hard transition.
@@ -62,6 +87,6 @@ Timing is the artist's choice. Keep the number of in-betweens, the holds, the sp
 
 ## Output traps
 
-- **Color profiles.** Some exports are tagged Display P3 and others sRGB, so the same paint has different numbers. Convert before comparing or mixing them.
+- **Color profiles.** Some exports are tagged Display P3 and others sRGB, so the same paint has different numbers. Convert before comparing or mixing them. To hand frames back as a PSD, use `vizier-kit psd --match <their file>`, which converts them to the artist's own profile.
 - **White turns faintly green in an MP4.** With ffmpeg, scale with `flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp` and check a decoded frame.
-- **Look at the frames.** On both shots every serious defect was found by looking, not by a score.
+- **Look at the frames.** On all three shots nearly every serious defect was found by looking, not by a score.
